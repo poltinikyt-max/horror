@@ -201,6 +201,16 @@
   }
   .game.on{ opacity:1; }
   .game canvas{ position:absolute; display:block; }
+  /* маска дверного проёма: створки уходят за косяки и не наезжают на стены кабины */
+  .doorway{ position:absolute; overflow:hidden; background:#000; }
+  /* тонкая тёмная тень по краям проёма — глубина щели, куда уходят двери */
+  .doorway-shade{
+    position:absolute; pointer-events:none;
+    box-shadow:
+      inset 16px 0 20px -8px rgba(0,0,0,.9),
+      inset -16px 0 20px -8px rgba(0,0,0,.9),
+      inset 0 12px 16px -6px rgba(0,0,0,.75);
+  }
   #doorL,#doorR{ transition:transform 3s cubic-bezier(.7,.02,.3,1); will-change:transform; }
   .game.open #doorL{ transform:translateX(-101%); }
   .game.open #doorR{ transform:translateX(101%); }
@@ -286,8 +296,11 @@
 
   <div class="game" id="game">
     <canvas id="cabinCanvas"></canvas>
-    <canvas id="doorL"></canvas>
-    <canvas id="doorR"></canvas>
+    <div class="doorway" id="doorway">
+      <canvas id="doorL"></canvas>
+      <canvas id="doorR"></canvas>
+    </div>
+    <div class="doorway-shade" id="doorwayShade"></div>
     <div class="flicker"></div>
   </div>
   <div class="tw" id="tw"><span id="twText"></span></div>
@@ -542,6 +555,8 @@
   const cabinCv=document.getElementById("cabinCanvas");
   const doorLCv=document.getElementById("doorL");
   const doorRCv=document.getElementById("doorR");
+  const doorwayEl=document.getElementById("doorway");
+  const doorwayShade=document.getElementById("doorwayShade");
   const twEl=document.getElementById("tw");
   const twText=document.getElementById("twText");
   const escHint=document.getElementById("escHint");
@@ -567,11 +582,17 @@
     /* проём — пустая чернота, без комнат и стен */
     c.fillStyle="#000";
     c.fillRect(ox+DOOR.l*sc, oy+DOOR.t*sc, (DOOR.r-DOOR.l)*sc, (DOOR.b-DOOR.t)*sc);
+    /* маска проёма строго по контуру дверей: створки не выйдут за её края */
+    const dx=ox+DOOR.l*sc, dy=oy+DOOR.t*sc, dw2=(DOOR.r-DOOR.l)*sc, dh2=(DOOR.b-DOOR.t)*sc;
+    doorwayEl.style.left=dx+"px"; doorwayEl.style.top=dy+"px";
+    doorwayEl.style.width=dw2+"px"; doorwayEl.style.height=dh2+"px";
+    doorwayShade.style.left=dx+"px"; doorwayShade.style.top=dy+"px";
+    doorwayShade.style.width=dw2+"px"; doorwayShade.style.height=dh2+"px";
     function panel(cv, sx, sw){
       const w=sw*sc, h=(DOOR.b-DOOR.t)*sc;
       cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr);
       cv.style.width=w+"px"; cv.style.height=h+"px";
-      cv.style.left=(ox+sx*sc)+"px"; cv.style.top=(oy+DOOR.t*sc)+"px";
+      cv.style.left=((sx-DOOR.l)*sc)+"px"; cv.style.top="0px";   /* координаты внутри маски */
       const g=cv.getContext("2d");
       g.setTransform(dpr,0,0,dpr,0,0);
       g.drawImage(cabinImg, sx, DOOR.t, sw, DOOR.b-DOOR.t, 0, 0, w, h);
