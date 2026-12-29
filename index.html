@@ -738,7 +738,7 @@
   let monsterKey=null;
   let monsterState=0;            /* 0 нет | 1 стоит в конце | 2 идёт | 3 скример */
   let monsterStart=0, approachDur=4200, idleDeadline=0;
-  let monsterRaf=0, encounterCooldown=1;
+  let monsterRaf=0, firstEncounterPending=true;   /* первый этаж — встреча гарантирована */
   const menuEl=document.getElementById("menu");
   let cabinImg=null, corrImg=null;
   let gameOn=false, busy=false, seqToken=0;
@@ -1003,11 +1003,11 @@
       sway=Math.sin(now*0.006)*(2+te*7);
     }
     const breathe=(monsterState===1)?(1+0.012*Math.sin(now*0.0021)):1;
-    const h=ch*(0.335+0.945*te)*breathe;
+    const h=ch*(0.40+0.88*te)*breathe;
     const w=h*(monsterKey.width/monsterKey.height);
-    const feet=ch*(0.665+0.505*te);
+    const feet=ch*(0.665+0.50*te);
     const cx=cw/2+sway;
-    g.globalAlpha=(monsterState===1)?(0.86+0.14*Math.abs(Math.sin(now*0.0013))):1;
+    g.globalAlpha=(monsterState===1)?(0.94+0.06*Math.abs(Math.sin(now*0.0013))):1;
     g.drawImage(monsterKey,cx-w/2,feet-h,w,h);
     g.globalAlpha=1;
   }
@@ -1033,8 +1033,8 @@
   function maybeSpawnMonster(){
     clearMonsterCv();
     monsterState=0;
-    if(encounterCooldown>0){ encounterCooldown--; return; }
-    if(Math.random()<0.45) spawnMonster(); else encounterCooldown=1;
+    if(firstEncounterPending){ firstEncounterPending=false; spawnMonster(); return; }  /* первый этаж — он там */
+    if(Math.random()<0.5) spawnMonster();
   }
   function monsterSafe(){
     monsterState=0; cancelAnimationFrame(monsterRaf); stopRev();
