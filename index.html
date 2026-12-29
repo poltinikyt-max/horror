@@ -899,7 +899,7 @@
     cabClearLit();                                       /* только один активный вызов */
     btn.classList.add("lit");
     if(litTimer) clearTimeout(litTimer);
-    litTimer=setTimeout(cabClearLit, 500);               /* короткое вспыхивание ~0.5 с */
+    litTimer=setTimeout(cabClearLit, 250);               /* мгновенное вспыхивание ~0.25 с */
     if(cabDisplay.classList.contains("on")){              /* дисплей подмигивает при вызове */
       cabDisplay.classList.remove("blink");
       void cabDisplay.offsetWidth;
