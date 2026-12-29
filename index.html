@@ -211,27 +211,63 @@
       inset -16px 0 20px -8px rgba(0,0,0,.9),
       inset 0 12px 16px -6px rgba(0,0,0,.75);
   }
-  /* объёмные металлические косяки поверх дверей: тёмный паз-щель внутри,
-     слабый блик потолочной лампы на внешней кромке */
-  .jamb{ position:absolute; pointer-events:none; }
+  /* ===== Портал (обвязка) лифтовой двери поверх створок =====
+     Створки уходят в пазы между обвязкой и стеной — как в настоящем лифте. */
+  .portal{ position:absolute; pointer-events:none; }
+
+  /* боковые косяки: внешний кант с бликом лампы -> металл -> тёмный паз (щель) у проёма */
   .jamb-l{
     background:
-      linear-gradient(180deg, rgba(205,210,215,.10), rgba(0,0,0,0) 32%),
-      linear-gradient(90deg, #2b2e33 0%, #17181b 45%, #040405 100%);
+      linear-gradient(180deg, rgba(215,220,225,.13), rgba(0,0,0,0) 30%),
+      linear-gradient(90deg, #34373d 0 6%, #1b1c20 22%, #2a2c31 46%, #141518 68%, #050506 88%, #000 100%);
     box-shadow:
-      inset 2px 0 0 rgba(215,220,225,.30),
-      inset 1px 0 4px rgba(215,220,225,.12),
-      inset -4px 0 9px rgba(0,0,0,.95);
+      inset 2px 0 0 rgba(220,225,230,.34),
+      inset 5px 0 6px -3px rgba(220,225,230,.10),
+      inset -3px 0 6px rgba(0,0,0,.7);
   }
   .jamb-r{
     background:
-      linear-gradient(180deg, rgba(205,210,215,.10), rgba(0,0,0,0) 32%),
-      linear-gradient(270deg, #2b2e33 0%, #17181b 45%, #040405 100%);
+      linear-gradient(180deg, rgba(215,220,225,.13), rgba(0,0,0,0) 30%),
+      linear-gradient(270deg, #34373d 0 6%, #1b1c20 22%, #2a2c31 46%, #141518 68%, #050506 88%, #000 100%);
     box-shadow:
-      inset -2px 0 0 rgba(215,220,225,.30),
-      inset -1px 0 4px rgba(215,220,225,.12),
-      inset 4px 0 9px rgba(0,0,0,.95);
+      inset -2px 0 0 rgba(220,225,230,.34),
+      inset -5px 0 6px -3px rgba(220,225,230,.10),
+      inset 3px 0 6px rgba(0,0,0,.7);
   }
+  /* щель-паз внутри косяка — туда и уходит кромка створки */
+  .slot{ position:absolute; top:0; bottom:0; background:#000;
+         box-shadow: inset 0 0 8px 2px #000, 0 0 2px rgba(0,0,0,.9); }
+  .jamb-l .slot{ right:0; box-shadow: inset -2px 0 3px rgba(0,0,0,1), inset 1px 0 1px rgba(190,200,210,.16); }
+  .jamb-r .slot{ left:0;  box-shadow: inset 2px 0 3px rgba(0,0,0,1), inset -1px 0 1px rgba(190,200,210,.16); }
+
+  /* верхняя балка портала: металл, снизу — тёмный паз */
+  .portal-top{
+    background:
+      linear-gradient(180deg, #3a3d43 0%, #22232a 26%, #2c2e34 52%, #101116 78%, #000 100%);
+    box-shadow:
+      inset 0 2px 0 rgba(220,225,230,.28),
+      inset 0 -5px 8px -2px rgba(0,0,0,.95);
+  }
+  .portal-top::after{ /* щель над створками */
+    content:""; position:absolute; left:0; right:0; bottom:0; height:6px;
+    background:#000; box-shadow: inset 0 2px 2px #000, 0 1px 0 rgba(190,200,210,.14);
+  }
+  /* порог (направляющая) внизу: паз по центру */
+  .portal-sill{
+    background:
+      linear-gradient(180deg, #26272c 0%, #16171b 55%, #050506 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(220,225,230,.20),
+      inset 0 3px 3px -2px #000;
+  }
+  .portal-sill::after{
+    content:""; position:absolute; left:6%; right:6%; top:1px; height:2px; background:#000;
+    box-shadow: 0 1px 0 rgba(190,200,210,.18);
+  }
+  /* затемнение створки у щели: металл «ныряет» в тень кармана */
+  .leaf-shade{ position:absolute; top:0; bottom:0; pointer-events:none; mix-blend-mode:multiply; }
+  .leaf-shade-l{ background:linear-gradient(90deg, #000 0%, #2a2a2a 34%, transparent 100%); }
+  .leaf-shade-r{ background:linear-gradient(270deg, #000 0%, #2a2a2a 34%, transparent 100%); }
   #doorL,#doorR{ transition:transform 3s cubic-bezier(.7,.02,.3,1); will-change:transform; }
   .game.open #doorL{ transform:translateX(-101%); }
   .game.open #doorR{ transform:translateX(101%); }
@@ -320,10 +356,14 @@
     <div class="doorway" id="doorway">
       <canvas id="doorL"></canvas>
       <canvas id="doorR"></canvas>
+      <div class="leaf-shade leaf-shade-l" id="leafShadeL"></div>
+      <div class="leaf-shade leaf-shade-r" id="leafShadeR"></div>
     </div>
     <div class="doorway-shade" id="doorwayShade"></div>
-    <div class="jamb jamb-l" id="jambL"></div>
-    <div class="jamb jamb-r" id="jambR"></div>
+    <div class="portal jamb-l" id="jambL"><div class="slot" id="slotL"></div></div>
+    <div class="portal jamb-r" id="jambR"><div class="slot" id="slotR"></div></div>
+    <div class="portal portal-top" id="portalTop"></div>
+    <div class="portal portal-sill" id="portalSill"></div>
     <div class="flicker"></div>
   </div>
   <div class="tw" id="tw"><span id="twText"></span></div>
@@ -582,6 +622,12 @@
   const doorwayShade=document.getElementById("doorwayShade");
   const jambL=document.getElementById("jambL");
   const jambR=document.getElementById("jambR");
+  const slotL=document.getElementById("slotL");
+  const slotR=document.getElementById("slotR");
+  const portalTop=document.getElementById("portalTop");
+  const portalSill=document.getElementById("portalSill");
+  const leafShadeL=document.getElementById("leafShadeL");
+  const leafShadeR=document.getElementById("leafShadeR");
   const twEl=document.getElementById("tw");
   const twText=document.getElementById("twText");
   const escHint=document.getElementById("escHint");
@@ -614,12 +660,27 @@
     doorwayEl.style.width=dw2+"px"; doorwayEl.style.height=dh2+"px";
     doorwayShade.style.left=dx+"px"; doorwayShade.style.top=dy+"px";
     doorwayShade.style.width=dw2+"px"; doorwayShade.style.height=dh2+"px";
-    /* косяки 18–24 px поверх дверей: створки уходят под них в тёмный паз */
-    const jw=Math.max(18, Math.min(24, 22*sc));
+    /* ===== портал, как в настоящем лифте ===== */
+    const SLOT=Math.max(6, Math.min(9, 7*sc));        /* щель-паз у проёма */
+    const jw=SLOT+Math.max(16, Math.min(24, 20*sc));  /* косяк = паз + металл */
+    /* створки заезжают под косяки в щели */
     jambL.style.left=dx+"px"; jambL.style.top=dy+"px";
     jambL.style.width=jw+"px"; jambL.style.height=dh2+"px";
     jambR.style.left=(dx+dw2-jw)+"px"; jambR.style.top=dy+"px";
     jambR.style.width=jw+"px"; jambR.style.height=dh2+"px";
+    slotL.style.width=SLOT+"px"; slotR.style.width=SLOT+"px";
+    /* верхняя балка над створками */
+    const th=Math.max(12, Math.min(20, 16*sc));
+    portalTop.style.left=dx+"px"; portalTop.style.top=dy+"px";
+    portalTop.style.width=dw2+"px"; portalTop.style.height=th+"px";
+    /* порог с пазом внизу */
+    const sh=Math.max(5, Math.min(8, 6*sc));
+    portalSill.style.left=dx+"px"; portalSill.style.top=(dy+dh2-sh)+"px";
+    portalSill.style.width=dw2+"px"; portalSill.style.height=sh+"px";
+    /* затемнение створок у щелей (внутри маски, поверх створок) */
+    const sw=Math.max(40, Math.min(70, 58*sc));
+    leafShadeL.style.left="0px";  leafShadeL.style.width=sw+"px";
+    leafShadeR.style.right="0px"; leafShadeR.style.width=sw+"px";
     function panel(cv, sx, sw){
       const w=sw*sc, h=(DOOR.b-DOOR.t)*sc;
       cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr);
