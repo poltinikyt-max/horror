@@ -6,7 +6,7 @@
   <title>ЛИФТ №13</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@300;400;500;600&family=Jost:wght@300;400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@300;400;500;600&family=Jost:wght@300;400;500&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
 <style>
   :root{
     --light:        1;          /* яркость сцены, управляется ползунком */
@@ -252,6 +252,66 @@
     content:""; position:absolute; left:0; right:0; bottom:0; height:6px;
     background:#000; box-shadow: inset 0 2px 2px #000, 0 1px 0 rgba(190,200,210,.14);
   }
+  /* ===== панель кабины: дисплей этажей и кнопки с подсветкой ===== */
+  .cab-display{
+    position:absolute; display:flex; align-items:center; justify-content:center;
+    background:#020202; border-radius:2px; pointer-events:none; opacity:0;
+    font-family:'Share Tech Mono',monospace; color:#ffb03a; letter-spacing:.14em;
+    text-shadow: 0 0 6px rgba(255,176,58,.95), 0 0 16px rgba(255,176,58,.5), 0 0 42px rgba(255,176,58,.25);
+    box-shadow: inset 0 0 10px 2px #000, inset 0 0 0 1px rgba(255,255,255,.03), inset 0 2px 3px rgba(255,255,255,.05);
+    transition: opacity .3s;
+  }
+  .cab-display.on{ opacity:1; animation:dispOn .9s steps(1) 1; }
+  @keyframes dispOn{ 0%{opacity:0} 15%{opacity:1} 28%{opacity:.25} 41%{opacity:1} 57%{opacity:.45} 72%{opacity:1} 100%{opacity:1} }
+  .cab-display.blink{ animation:dispBlink .32s steps(1) 1; }
+  @keyframes dispBlink{ 0%{opacity:.35} 60%{opacity:1} 100%{opacity:1} }
+
+  .cab-btn{
+    position:absolute; border:none; border-radius:50%; cursor:pointer; outline:none;
+    pointer-events:auto; padding:0; -webkit-tap-highlight-color:transparent;
+    background:
+      radial-gradient(circle at 38% 34%, rgba(210,215,220,.16), rgba(24,24,27,.28) 52%, rgba(0,0,0,.42) 88%);
+    box-shadow:
+      inset 0 1px 2px rgba(220,225,230,.30),
+      inset 0 -7px 12px rgba(0,0,0,.75),
+      0 0 10px 1px rgba(255,176,58,.22),
+      0 0 34px 4px rgba(255,176,58,.10);
+    transition: transform .12s ease, box-shadow .22s ease, background .22s ease;
+  }
+  .cab-btn::after{ /* тёплые лучи от кнопки (подсветка) */
+    content:""; position:absolute; border-radius:50%; pointer-events:none;
+    inset:18%;
+    background: radial-gradient(circle, rgba(255,192,105,.30), rgba(255,192,105,.07) 58%, transparent 78%);
+    transition: background .25s ease;
+  }
+  .cab-btn:hover{
+    box-shadow:
+      inset 0 1px 2px rgba(220,225,230,.34),
+      inset 0 -7px 12px rgba(0,0,0,.75),
+      0 0 14px 2px rgba(255,176,58,.40),
+      0 0 48px 8px rgba(255,176,58,.18);
+  }
+  .cab-btn:hover::after{ background: radial-gradient(circle, rgba(255,196,110,.48), rgba(255,192,105,.12) 58%, transparent 80%); }
+  /* нажатая кнопка: утапливается внутрь */
+  .cab-btn.pressed{
+    transform: scale(.88);
+    background: radial-gradient(circle at 42% 38%, rgba(160,165,175,.10), rgba(10,10,12,.45) 60%, rgba(0,0,0,.6) 100%);
+    box-shadow:
+      inset 0 4px 10px rgba(0,0,0,.85),
+      inset 0 -1px 2px rgba(220,225,230,.10),
+      0 0 8px 1px rgba(255,176,58,.30);
+  }
+  /* «вызов принят»: кнопка остаётся подсвеченной */
+  .cab-btn.lit{
+    background: radial-gradient(circle at 42% 36%, rgba(255,205,120,.55), rgba(120,70,15,.55) 62%, rgba(20,10,2,.6) 100%);
+    box-shadow:
+      inset 0 1px 3px rgba(255,235,190,.55),
+      inset 0 -4px 8px rgba(60,25,0,.65),
+      0 0 14px 3px rgba(255,176,58,.65),
+      0 0 52px 10px rgba(255,176,58,.28);
+  }
+  .cab-btn.lit::after{ background: radial-gradient(circle, rgba(255,215,140,.75), rgba(255,190,95,.18) 60%, transparent 80%); }
+
   /* порог (направляющая) внизу: паз по центру */
   .portal-sill{
     background:
@@ -364,6 +424,9 @@
     <div class="portal jamb-r" id="jambR"><div class="slot" id="slotR"></div></div>
     <div class="portal portal-top" id="portalTop"></div>
     <div class="portal portal-sill" id="portalSill"></div>
+    <div class="cab-display" id="cabDisplay">50</div>
+    <button class="cab-btn cab-btn-up" id="cabBtnUp" type="button" aria-label="Этаж вверх"></button>
+    <button class="cab-btn cab-btn-down" id="cabBtnDown" type="button" aria-label="Этаж вниз"></button>
     <div class="flicker"></div>
   </div>
   <div class="tw" id="tw"><span id="twText"></span></div>
@@ -614,6 +677,10 @@
      левая кромка 558, правая 1115, верх 153, шов створок 831 */
   const IMG_W=1672, IMG_H=941;
   const DOOR={ l:558, r:1115, t:153, b:941, seam:831 };
+  /* панель кнопок на картинке (замерено по пикселям) */
+  const DISP={ x:1136, y:350, w:69, h:45 };
+  const BTN_UP={ cx:1171, cy:464, r:22 };
+  const BTN_DOWN={ cx:1172, cy:526, r:22 };
   const gameEl=document.getElementById("game");
   const cabinCv=document.getElementById("cabinCanvas");
   const doorLCv=document.getElementById("doorL");
@@ -628,6 +695,9 @@
   const portalSill=document.getElementById("portalSill");
   const leafShadeL=document.getElementById("leafShadeL");
   const leafShadeR=document.getElementById("leafShadeR");
+  const cabDisplay=document.getElementById("cabDisplay");
+  const cabBtnUp=document.getElementById("cabBtnUp");
+  const cabBtnDown=document.getElementById("cabBtnDown");
   const twEl=document.getElementById("tw");
   const twText=document.getElementById("twText");
   const escHint=document.getElementById("escHint");
@@ -677,6 +747,18 @@
     const sh=Math.max(5, Math.min(8, 6*sc));
     portalSill.style.left=dx+"px"; portalSill.style.top=(dy+dh2-sh)+"px";
     portalSill.style.width=dw2+"px"; portalSill.style.height=sh+"px";
+    /* дисплей и кнопки панели кабины */
+    cabDisplay.style.left=(ox+DISP.x*sc)+"px";
+    cabDisplay.style.top=(oy+DISP.y*sc)+"px";
+    cabDisplay.style.width=(DISP.w*sc)+"px";
+    cabDisplay.style.height=(DISP.h*sc)+"px";
+    cabDisplay.style.fontSize=Math.round(DISP.h*sc*0.52)+"px";
+    [[cabBtnUp,BTN_UP],[cabBtnDown,BTN_DOWN]].forEach(([el,b])=>{
+      const d=b.r*2*sc;
+      el.style.width=d+"px"; el.style.height=d+"px";
+      el.style.left=(ox+(b.cx-b.r)*sc)+"px";
+      el.style.top=(oy+(b.cy-b.r)*sc)+"px";
+    });
     /* затемнение створок у щелей (внутри маски, поверх створок) */
     const sw=Math.max(40, Math.min(70, 58*sc));
     leafShadeL.style.left="0px";  leafShadeL.style.width=sw+"px";
@@ -784,6 +866,9 @@
     stopTypeHum();
     twEl.classList.remove("on");
     escHint.classList.remove("on");
+    cabDisplay.classList.remove("on","blink");
+    cabBtnUp.classList.remove("lit","pressed");
+    cabBtnDown.classList.remove("lit","pressed");
     blackoutText.textContent="";
     blackout.classList.add("show");
     thud();
@@ -798,6 +883,22 @@
       blackout.classList.remove("show");
     }, 950);
   }
+
+  /* кнопки панели кабины: подсветка, утапливание, вызов этажа */
+  function cabPress(btn){
+    if(!gameEl.classList.contains("on")) return;         /* только внутри игры */
+    btn.classList.add("pressed");
+    setTimeout(function(){ btn.classList.remove("pressed"); }, 170);
+    btn.classList.toggle("lit");                         /* «вызов принят» — кнопка горит */
+    relay(); clank(520, 0.12);                           /* щелчок реле + металлический стук */
+    if(cabDisplay.classList.contains("on")){              /* дисплей подмигивает при вызове */
+      cabDisplay.classList.remove("blink");
+      void cabDisplay.offsetWidth;
+      cabDisplay.classList.add("blink");
+    }
+  }
+  cabBtnUp.addEventListener("click", function(){ cabPress(cabBtnUp); });
+  cabBtnDown.addEventListener("click", function(){ cabPress(cabBtnDown); });
 
   document.getElementById("btnPlay").addEventListener("click", function(){
     if(busy || gameOn) return;
@@ -818,6 +919,7 @@
           twEl.classList.remove("on");                   /* надпись гаснет */
           blackout.classList.remove("show");             /* свет возвращается */
           gameEl.classList.add("on");                    /* та же кабина, двери закрыты */
+          setTimeout(function(){ if(token===seqToken) cabDisplay.classList.add("on"); }, 750); /* загорается «50» */
           setTimeout(function(){
             if(token!==seqToken) return;
             doorsSound(token);                           /* тяжёлый металл */
