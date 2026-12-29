@@ -679,8 +679,8 @@
   const DOOR={ l:558, r:1115, t:153, b:941, seam:831 };
   /* панель кнопок на картинке (замерено по пикселям) */
   const DISP={ x:1136, y:350, w:69, h:45 };
-  const BTN_UP={ cx:1171, cy:464, r:22 };
-  const BTN_DOWN={ cx:1172, cy:526, r:22 };
+  const BTN_UP={ cx:1171, cy:455, r:20 };
+  const BTN_DOWN={ cx:1171, cy:510, r:20 };
   const gameEl=document.getElementById("game");
   const cabinCv=document.getElementById("cabinCanvas");
   const doorLCv=document.getElementById("doorL");
@@ -867,6 +867,7 @@
     twEl.classList.remove("on");
     escHint.classList.remove("on");
     cabDisplay.classList.remove("on","blink");
+    if(litTimer){ clearTimeout(litTimer); litTimer=null; }
     cabBtnUp.classList.remove("lit","pressed");
     cabBtnDown.classList.remove("lit","pressed");
     blackoutText.textContent="";
@@ -884,13 +885,21 @@
     }, 950);
   }
 
-  /* кнопки панели кабины: подсветка, утапливание, вызов этажа */
+  /* кнопки панели кабины: подсветка на 1 секунду, взаимно исключающие вызовы */
+  let litTimer=null;
+  function cabClearLit(){
+    cabBtnUp.classList.remove("lit");
+    cabBtnDown.classList.remove("lit");
+  }
   function cabPress(btn){
     if(!gameEl.classList.contains("on")) return;         /* только внутри игры */
     btn.classList.add("pressed");
     setTimeout(function(){ btn.classList.remove("pressed"); }, 170);
-    btn.classList.toggle("lit");                         /* «вызов принят» — кнопка горит */
     relay(); clank(520, 0.12);                           /* щелчок реле + металлический стук */
+    cabClearLit();                                       /* только один активный вызов */
+    btn.classList.add("lit");
+    if(litTimer) clearTimeout(litTimer);
+    litTimer=setTimeout(cabClearLit, 1000);              /* горит ~1 секунду, затем гаснет */
     if(cabDisplay.classList.contains("on")){              /* дисплей подмигивает при вызове */
       cabDisplay.classList.remove("blink");
       void cabDisplay.offsetWidth;
