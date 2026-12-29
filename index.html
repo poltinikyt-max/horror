@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ЛИФТ №13</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@300;400;500;600&family=Jost:wght@300;400;500&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --light:        1;          /* яркость сцены, управляется ползунком */
+    --grain-op:     0.16;       /* сила зерна плёнки */
+    --flicker:      1;          /* скорость мерцания света */
+  }
+
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  html,body{ height:100%; background:#000; overflow:hidden; }
+  body{
+    font-family:"Courier New", "Consolas", monospace;
+    color:#b9b2a3; user-select:none; cursor:default;
+  }
+
+  /* ====================== СЦЕНА (картинка лифта) ====================== */
+  .scene{ position:fixed; inset:0; z-index:1; filter:brightness(var(--light)); transition:filter .2s linear; }
+  .bg{
+    position:absolute; inset:0;
+    background:#0a0a0c url("images/elevator-interior.png") center center / cover no-repeat;
+  }
+  /* мерцание света — тёмная вуаль, имитирующая рывки лампы */
+  .flicker{
+    position:absolute; inset:0; background:#000; pointer-events:none;
+    animation:flick calc(7s / var(--flicker)) steps(1) infinite;
+  }
+  @keyframes flick{
+    0%,100%{ opacity:0; } 41%{ opacity:0; } 42%{ opacity:.55; } 43%{ opacity:0; }
+    62%{ opacity:0; } 63%{ opacity:.7; } 64%{ opacity:.1; } 65%{ opacity:.6; } 66%{ opacity:0; }
+    88%{ opacity:0; } 89%{ opacity:.4; } 90%{ opacity:0; }
+  }
+
+  /* ====================== ЗЕРНО + ВИНЬЕТКА ====================== */
+  .grain{
+    position:fixed; inset:-50%; z-index:50; pointer-events:none;
+    opacity:var(--grain-op);
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+    animation:grainShift .6s steps(4) infinite;
+    mix-blend-mode:overlay;
+  }
+  @keyframes grainShift{
+    0%{ transform:translate(0,0); } 25%{ transform:translate(-4%,3%); }
+    50%{ transform:translate(3%,-3%); } 75%{ transform:translate(-3%,-2%); }
+    100%{ transform:translate(2%,4%); }
+  }
+  .vignette{
+    position:fixed; inset:0; z-index:49; pointer-events:none;
+    background:radial-gradient(120% 100% at 50% 45%, rgba(0,0,0,0) 38%, rgba(0,0,0,.8) 100%);
+  }
+
+  /* ====================== МЕНЮ ====================== */
+  .menu{ position:fixed; inset:0; z-index:40; display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:26px; padding-left:clamp(24px,7vw,110px); }
+
+  .horror-font{ font-family:'Bebas Neue','Oswald','Jost','Arial Narrow',sans-serif; }
+
+  .title{
+    position:absolute; top:8%; left:clamp(24px,7vw,110px); right:auto; text-align:left;
+    font-family:'Bebas Neue','Oswald','Jost','Arial Narrow',sans-serif;
+    font-size:clamp(42px,9vw,98px); font-weight:600; letter-spacing:.16em; line-height:.9;
+    color:rgba(214,208,196,.85);
+    text-shadow:0 2px 5px rgba(0,0,0,.75), 0 0 1px rgba(0,0,0,.6);
+    transform:scaleY(1.08); transform-origin:left top;
+    filter:url(#rough);
+  }
+  .title small{
+    display:block; font-family:'Bebas Neue','Oswald','Jost',sans-serif;
+    font-size:.26em; letter-spacing:.34em; font-weight:500; margin-top:8px;
+    color:#d92626; text-shadow:0 0 9px rgba(217,38,38,.6);
+    animation:lampFlick 4.6s steps(1) infinite;
+  }
+  @keyframes lampFlick{
+    0%,100%{ opacity:1; } 7%{ opacity:.4; } 8%{ opacity:1; }
+    41%{ opacity:1; } 42%{ opacity:.25; } 43%{ opacity:1; }
+    66%{ opacity:1; } 67%{ opacity:.55; } 68%{ opacity:1; }
+    87%{ opacity:1; } 88%{ opacity:.35; } 89%{ opacity:1; }
+  }
+
+  /* ====================== КНОПКИ (минималистичный хоррор) ====================== */
+  .mbtn{
+    position:relative; width:min(320px,68vw); padding:14px 8px 15px 20px;
+    background:rgba(0,0,0,.16); border:none; border-radius:2px;
+    color:rgba(226,220,208,.78); text-align:left; cursor:pointer; overflow:hidden;
+    font-family:'Bebas Neue','Oswald','Jost','Arial Narrow',sans-serif;
+    font-size:30px; font-weight:500; letter-spacing:.22em; text-transform:uppercase;
+    text-shadow:0 1px 2px rgba(0,0,0,.6);
+    box-shadow:inset 0 -1px 0 rgba(190,185,175,.10);
+    transition:background .25s ease, color .25s ease, padding-left .25s ease, box-shadow .25s ease;
+  }
+  /* еле заметная потёртая линия снизу */
+  .mbtn::after{
+    content:""; position:absolute; left:6%; right:6%; bottom:5px; height:1px;
+    background:linear-gradient(90deg, transparent, rgba(190,185,175,.28) 20%, rgba(190,185,175,.28) 80%, transparent);
+    transition:background .25s ease;
+  }
+  /* тонкая вертикальная индикаторная полоска (как LED на панели) */
+  .mbtn::before{
+    content:""; position:absolute; left:3px; top:50%; transform:translateY(-50%);
+    width:3px; height:62%; border-radius:2px;
+    background:#2a0e0e; box-shadow:0 0 0 transparent;
+    transition:background .25s ease, box-shadow .25s ease;
+  }
+  .mbtn .lbl{
+    display:inline-block; filter:url(#rough);
+    transition:text-shadow .25s ease, transform .25s ease;
+  }
+  .mbtn:hover{
+    background:rgba(0,0,0,.30); color:#ffffff; padding-left:28px;
+    box-shadow:inset 0 -1px 0 rgba(217,38,38,.5);
+  }
+  .mbtn:hover::after{ background:linear-gradient(90deg, transparent, rgba(217,38,38,.4) 20%, rgba(217,38,38,.4) 80%, transparent); }
+  .mbtn:hover::before{
+    background:#d92626;
+    box-shadow:0 0 9px 1px rgba(217,38,38,.85), 0 0 18px 4px rgba(217,38,38,.4);
+  }
+  .mbtn:hover .lbl{
+    text-shadow:0 0 10px rgba(217,38,38,.8), 0 1px 2px rgba(0,0,0,.6);
+    transform:translateX(4px);
+  }
+  .mbtn:active{ transform:scale(.985); }
+
+  /* ====================== НАСТРОЙКИ ====================== */
+  .settings{
+    position:fixed; inset:0; z-index:60; display:none; align-items:center; justify-content:center;
+    background:rgba(2,2,3,.72); backdrop-filter:blur(2px);
+  }
+  .settings.open{ display:flex; animation:fadeIn .35s ease; }
+  @keyframes fadeIn{ from{ opacity:0; } to{ opacity:1; } }
+
+  .panel-box{
+    width:min(440px,86vw);
+    background:linear-gradient(180deg,#1c1c1f,#101012);
+    border:2px solid #000; border-radius:6px; padding:26px 26px 22px;
+    box-shadow:0 20px 60px rgba(0,0,0,.9), inset 0 0 30px rgba(0,0,0,.8);
+  }
+  .panel-box h2{
+    font-size:20px; letter-spacing:.5em; text-transform:uppercase; color:#7c1f1f;
+    text-align:center; margin-bottom:6px; text-shadow:0 0 8px rgba(120,15,15,.5);
+  }
+  .panel-box .sub{ text-align:center; font-size:11px; letter-spacing:.3em; color:#555; margin-bottom:22px; text-transform:uppercase; }
+  .row{ margin-bottom:20px; }
+  .row label{
+    display:flex; justify-content:space-between; font-size:13px; letter-spacing:.22em;
+    text-transform:uppercase; color:#a59e8e; margin-bottom:9px;
+  }
+  .row label .val{ color:#7c1f1f; }
+
+  input[type=range]{
+    -webkit-appearance:none; appearance:none; width:100%; height:6px; border-radius:3px;
+    background:linear-gradient(90deg,#3a1b10,#1a1a1c); box-shadow:inset 0 0 6px #000;
+    outline:none; cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; appearance:none; width:18px; height:18px; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #b14, #4a0c0c); border:2px solid #000;
+    box-shadow:0 0 8px rgba(170,15,15,.7), inset 0 -2px 3px rgba(0,0,0,.6);
+  }
+  input[type=range]::-moz-range-thumb{
+    width:18px; height:18px; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #b14, #4a0c0c); border:2px solid #000;
+    box-shadow:0 0 8px rgba(170,15,15,.7), inset 0 -2px 3px rgba(0,0,0,.6);
+  }
+
+  .back{
+    margin-top:6px; width:100%; padding:14px 0;
+    background:linear-gradient(180deg,#26201d,#140f0d); border:2px solid #000; border-radius:4px;
+    color:#c9c2b2; font-family:inherit; font-size:16px; letter-spacing:.4em; text-transform:uppercase;
+    cursor:pointer; transition:color .2s, box-shadow .2s;
+  }
+  .back:hover{ color:#e7dfce; box-shadow:0 0 16px rgba(90,13,13,.4); }
+
+  /* ====================== ЧЁРНАЯ ЗАСТАВКА ====================== */
+  .blackout{
+    position:fixed; inset:0; z-index:80; background:#000; display:flex;
+    align-items:center; justify-content:center; opacity:0; pointer-events:none; transition:opacity .8s ease;
+  }
+  .blackout.show{ opacity:1; pointer-events:all; }
+  .blackout p{
+    color:#7c1f1f; font-size:22px; letter-spacing:.4em; text-transform:uppercase; text-align:center; padding:0 20px;
+    animation:txtFlicker 3.5s steps(1) infinite;
+  }
+  @keyframes txtFlicker{
+    0%,100%{ opacity:1; } 47%{ opacity:1; } 48%{ opacity:.2; }
+    49%{ opacity:1; } 70%{ opacity:1; } 71%{ opacity:.4; } 72%{ opacity:1; }
+  }
+
+  /* ====================== ИГРОВОЙ РЕЖИМ ====================== */
+  .menu{ transition:opacity .6s ease; }
+  .menu.hide{ opacity:0; pointer-events:none; }
+
+  .game{
+    position:fixed; inset:0; z-index:30; opacity:0; pointer-events:none;
+    transition:opacity .8s ease; filter:brightness(var(--light));
+  }
+  .game.on{ opacity:1; }
+  .game canvas{ position:absolute; display:block; }
+  #doorL,#doorR{ transition:transform 3s cubic-bezier(.7,.02,.3,1); will-change:transform; }
+  .game.open #doorL{ transform:translateX(-101%); }
+  .game.open #doorR{ transform:translateX(101%); }
+
+  /* печатная машинка: красная надпись на чёрном */
+  .tw{
+    position:fixed; inset:0; z-index:90; display:flex; align-items:center; justify-content:center;
+    pointer-events:none; opacity:0; transition:opacity .6s ease;
+  }
+  .tw.on{ opacity:1; }
+  .tw span{
+    font-family:'Bebas Neue','Oswald','Jost',sans-serif;
+    font-size:clamp(30px,5.2vw,58px); letter-spacing:.14em; white-space:pre;
+    color:#e03333; text-shadow:0 0 14px rgba(217,38,38,.8), 0 0 34px rgba(217,38,38,.4);
+    animation:twShake .16s steps(2) infinite, twFlick 3.4s steps(1) infinite;
+  }
+  @keyframes twShake{
+    0%{ transform:translate(0,0); } 25%{ transform:translate(.7px,-.6px); }
+    50%{ transform:translate(-.7px,.5px); } 75%{ transform:translate(.5px,.7px); }
+    100%{ transform:translate(0,0); }
+  }
+  @keyframes twFlick{
+    0%,100%{ opacity:1; } 9%{ opacity:.5; } 10%{ opacity:1; }
+    46%{ opacity:1; } 47%{ opacity:.3; } 48%{ opacity:1; }
+    82%{ opacity:.65; } 83%{ opacity:1; }
+  }
+
+  .esc-hint{
+    position:fixed; left:50%; bottom:26px; transform:translateX(-50%); z-index:45;
+    font-family:'Bebas Neue','Oswald','Jost',sans-serif; font-size:13px; letter-spacing:.34em;
+    color:rgba(214,208,196,.45); opacity:0; transition:opacity 1.2s ease; pointer-events:none;
+  }
+  .esc-hint.on{ opacity:1; }
+</style>
+</head>
+<body>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <filter id="rough">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012 0.02" numOctaves="2" seed="7" result="n" />
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="2.2" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+  </svg>
+
+  <div class="scene">
+    <div class="bg"></div>
+    <div class="flicker"></div>
+  </div>
+
+  <div class="vignette"></div>
+  <div class="grain"></div>
+
+  <div class="menu" id="menu">
+    <div class="title">ЛИФТ<small>№ 13</small></div>
+    <button class="mbtn" id="btnPlay"><span class="lbl">ИГРАТЬ</span></button>
+    <button class="mbtn" id="btnSettings"><span class="lbl">НАСТРОЙКИ</span></button>
+    <button class="mbtn" id="btnExit"><span class="lbl">ВЫХОД</span></button>
+  </div>
+
+  <div class="settings" id="settings">
+    <div class="panel-box">
+      <h2>Настройки</h2>
+      <div class="sub">никто не слышит</div>
+
+      <div class="row">
+        <label>Громкость <span class="val" id="vVol">70%</span></label>
+        <input type="range" id="sVol" min="0" max="100" value="70" />
+      </div>
+      <div class="row">
+        <label>Музыка <span class="val" id="vMus">40%</span></label>
+        <input type="range" id="sMus" min="0" max="100" value="40" />
+      </div>
+      <div class="row">
+        <label>Освещение <span class="val" id="vLight">100%</span></label>
+        <input type="range" id="sLight" min="20" max="130" value="100" />
+      </div>
+
+      <button class="back" id="btnBack">НАЗАД</button>
+    </div>
+  </div>
+
+  <div class="blackout" id="blackout"><p id="blackoutText"></p></div>
+
+  <div class="game" id="game">
+    <canvas id="cabinCanvas"></canvas>
+    <canvas id="doorL"></canvas>
+    <canvas id="doorR"></canvas>
+    <div class="flicker"></div>
+  </div>
+  <div class="tw" id="tw"><span id="twText"></span></div>
+  <div class="esc-hint" id="escHint">ESC — В МЕНЮ</div>
+
+<script>
+(function(){
+  "use strict";
+  const root = document.documentElement;
+
+  /* ---------- Web Audio: гул, щелчки, удары ---------- */
+  let actx=null, master=null, droneGain=null, musicGain=null, noiseBuf=null, started=false;
+  /* процедурный импульс реверберации — большое пустое бетонное пространство */
+  function makeImpulse(ctx, seconds, decay){
+    const rate=ctx.sampleRate, len=Math.floor(rate*seconds);
+    const buf=ctx.createBuffer(2,len,rate);
+    for(let ch=0; ch<2; ch++){
+      const d=buf.getChannelData(ch);
+      for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len, decay);
+    }
+    return buf;
+  }
+
+  /* идёт ли звук прямо сейчас: контекст создан И разморожен политикой */
+  function live(){ return !!(started && actx && actx.state === "running"); }
+
+  /* целевая громкость музыки — читаем ползунок напрямую из DOM,
+     чтобы не зависеть от порядка объявления переменных */
+  function musicTarget(){
+    const el = document.getElementById("sMus");
+    return ((el ? +el.value : 40) / 100) * 0.55;
+  }
+
+  /* плавный вход музыки: она заводится сама, а не после касания ползунка */
+  function fadeMusicIn(dur){
+    if(!actx || !musicGain) return;
+    const t = actx.currentTime;
+    musicGain.gain.cancelScheduledValues(t);
+    musicGain.gain.setValueAtTime(musicGain.gain.value, t);
+    musicGain.gain.linearRampToValueAtTime(musicTarget(), t + (dur || 8));
+  }
+
+  function initAudio(){
+    if(started) return;
+    try{
+      actx = new (window.AudioContext||window.webkitAudioContext)();
+
+      /* мягкий лимитер, чтобы ничего не клипало */
+      const limiter = actx.createDynamicsCompressor();
+      limiter.threshold.value=-10; limiter.knee.value=20; limiter.ratio.value=6;
+      limiter.attack.value=0.01; limiter.release.value=0.3;
+      limiter.connect(actx.destination);
+
+      master = actx.createGain(); master.gain.value = 0.7; master.connect(limiter);
+
+      /* ===== шина музыки (управляется ползунком "Музыка") ===== */
+      musicGain = actx.createGain(); musicGain.gain.value = 0.0; musicGain.connect(master);
+
+      const convolver = actx.createConvolver();
+      convolver.buffer = makeImpulse(actx, 3.8, 2.6);
+      const wet = actx.createGain(); wet.gain.value = 0.6;  wet.connect(convolver); convolver.connect(musicGain);
+      const dry = actx.createGain(); dry.gain.value = 0.85; dry.connect(musicGain);
+
+      /* ===== 1. ГЛУБОКИЙ БАС + ИНФРАЗВУК ===== */
+      const bassMix = actx.createGain(); bassMix.gain.value = 0.26;
+      const bassLP  = actx.createBiquadFilter(); bassLP.type="lowpass"; bassLP.frequency.value=150; bassLP.Q.value=0.8;
+      const bassAmp = actx.createGain(); bassAmp.gain.value = 0.9;
+      bassMix.connect(bassLP); bassLP.connect(bassAmp); bassAmp.connect(dry); bassAmp.connect(wet);
+
+      /* расстроенные басы 35–65 Гц */
+      [38, 39.4, 51.5, 57.3].forEach((f,i)=>{
+        const o=actx.createOscillator(); o.type = (i%2 ? "triangle":"sawtooth"); o.frequency.value=f;
+        o.detune.value = (Math.random()*8-4);
+        const g=actx.createGain(); g.gain.value = (f<50 ? 0.42 : 0.26);
+        o.connect(g); g.connect(bassMix); o.start();
+      });
+      /* инфразвук ~30 Гц — физически давит на уши */
+      const infra=actx.createOscillator(); infra.type="sine"; infra.frequency.value=30;
+      const infraG=actx.createGain(); infraG.gain.value=0.3; infra.connect(infraG); infraG.connect(bassMix); infra.start();
+      /* «дыхание»: LFO на громкость и на срез фильтра */
+      const lfoA=actx.createOscillator(); lfoA.type="sine"; lfoA.frequency.value=0.05;
+      const lfoAG=actx.createGain(); lfoAG.gain.value=0.32; lfoA.connect(lfoAG); lfoAG.connect(bassAmp.gain); lfoA.start();
+      const lfoC=actx.createOscillator(); lfoC.type="sine"; lfoC.frequency.value=0.07;
+      const lfoCG=actx.createGain(); lfoCG.gain.value=48; lfoC.connect(lfoCG); lfoCG.connect(bassLP.frequency); lfoC.start();
+
+      /* ===== 2. ДИССОНАНСНЫЕ ОБЕРТОНЫ (нарастание напряжения) ===== */
+      const tensionGain = actx.createGain(); tensionGain.gain.value = 0.0;
+      const tDry = actx.createGain(); tDry.gain.value = 0.22; tDry.connect(dry);
+      const tWet = actx.createGain(); tWet.gain.value = 1.0;  tWet.connect(wet);
+      tensionGain.connect(tDry); tensionGain.connect(tWet);
+      /* минорные секунды и тритоны в низком/среднем регистре */
+      [55, 58.27, 77.78, 82.41, 110, 116.54, 155.56].forEach((f,i)=>{
+        const o=actx.createOscillator(); o.type = (i%2 ? "sawtooth":"triangle"); o.frequency.value=f;
+        o.detune.value = (Math.random()*8-4);
+        const g=actx.createGain(); g.gain.value = 0.11;
+        const tl=actx.createOscillator(); tl.type="sine"; tl.frequency.value=0.06+Math.random()*0.07;
+        const tlg=actx.createGain(); tlg.gain.value=0.05; tl.connect(tlg); tlg.connect(g.gain); tl.start();
+        o.connect(g); g.connect(tensionGain); o.start();
+      });
+
+      /* ===== 3. СТАРЫЙ ЛИФТ: лампа, трос, шахта ===== */
+      /* лампа дневного света — теперь это основной слой фона:
+         50 Гц + нечётные гармоники (дрозжатель) + мерцание гула */
+      const lamp=actx.createOscillator(); lamp.type="sine"; lamp.frequency.value=50;
+      const lampG=actx.createGain(); lampG.gain.value=0.05; lamp.connect(lampG);
+      const lampWet=actx.createGain(); lampWet.gain.value=0.5; lampG.connect(lampWet); lampWet.connect(wet);
+      lampG.connect(dry);
+      const lamp2=actx.createOscillator(); lamp2.type="sine"; lamp2.frequency.value=100;
+      const lamp2G=actx.createGain(); lamp2G.gain.value=0.02; lamp2.connect(lamp2G); lamp2G.connect(dry);
+      const lamp3=actx.createOscillator(); lamp3.type="triangle"; lamp3.frequency.value=150;
+      const lamp3G=actx.createGain(); lamp3G.gain.value=0.009; lamp3.connect(lamp3G); lamp3G.connect(dry);
+      const lampLfo=actx.createOscillator(); lampLfo.type="sine"; lampLfo.frequency.value=0.4;
+      const lampLfoG=actx.createGain(); lampLfoG.gain.value=0.022; lampLfo.connect(lampLfoG); lampLfoG.connect(lampG.gain);
+      lamp.start(); lamp2.start(); lamp3.start(); lampLfo.start();
+      /* треск лампы при мерцании */
+      function lampCrackle(){
+        const t=actx.currentTime;
+        const src=actx.createBufferSource(); src.buffer=noiseBuf;
+        const bp=actx.createBiquadFilter(); bp.type="bandpass"; bp.frequency.value=1600; bp.Q.value=4;
+        const g=actx.createGain(); g.gain.setValueAtTime(0.0001,t);
+        g.gain.linearRampToValueAtTime(0.022+Math.random()*0.022, t+0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t+0.06);
+        src.connect(bp); bp.connect(g); g.connect(dry);
+        const cs=actx.createGain(); cs.gain.value=0.4; g.connect(cs); cs.connect(wet);
+        src.start(t); src.stop(t+0.08);
+      }
+      (function loopCrackle(){ setTimeout(()=>{ if(live()) lampCrackle(); loopCrackle(); }, 1400+Math.random()*4200); })();
+      /* далёкий скрип металлического троса (bandpass, высокий резонанс) */
+      function cableCreak(){
+        const t=actx.currentTime;
+        const o=actx.createOscillator(); o.type="sawtooth";
+        o.frequency.setValueAtTime(300+Math.random()*220, t);
+        o.frequency.linearRampToValueAtTime(170+Math.random()*120, t+1.2);
+        const bp=actx.createBiquadFilter(); bp.type="bandpass"; bp.frequency.value=430; bp.Q.value=14;
+        const g=actx.createGain(); g.gain.setValueAtTime(0.0001,t);
+        g.gain.linearRampToValueAtTime(0.026, t+0.3); g.gain.linearRampToValueAtTime(0.0001, t+1.4);
+        o.connect(bp); bp.connect(g); g.connect(wet); g.connect(dry); o.start(t); o.stop(t+1.5);
+      }
+      setInterval(()=>{ if(live() && Math.random()<0.28) cableCreak(); }, 31000);
+      /* ===== 2b. ВСТУПЛЕНИЕ И НАРАСТАНИЕ (цикл 30с, без склеек) =====
+         Фаза считается от часов аудио, а не от setTimeout: пока контекст
+         заморожен политикой автовоспроизведения, отсчёт стоит на месте —
+         и после разблокировки нарастание начнётся с нуля, без рассинхрона. */
+      let tensionLevel = 0;
+      const CYCLE = 30;
+      const musicStart = actx.currentTime;
+      setInterval(function(){
+        if(!actx) return;
+        const ph = (((actx.currentTime - musicStart) % CYCLE) + CYCLE) % CYCLE;
+        let I;
+        if(ph < 20) I = ph/20;                    /* медленный подъём за 20с */
+        else if(ph < 26) I = 1;                   /* удержание */
+        else I = Math.max(0, (CYCLE-ph)/4);       /* плавный спад в тишину */
+        tensionLevel = I;
+        /* setTargetAtTime вместо линейной огибающей — плавная погоня без шва на цикл */
+        tensionGain.gain.setTargetAtTime(I*0.45, actx.currentTime, 1.5);
+      }, 400);
+
+      /* ===== шумовой буфер для щелчков/ударов UI ===== */
+      const len=Math.floor(actx.sampleRate*0.4); noiseBuf=actx.createBuffer(1,len,actx.sampleRate);
+      const d=noiseBuf.getChannelData(0);
+      for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2);
+
+      /* привязываем громкость к текущему положению ползунков сразу при создании
+         графа — раньше это происходило только по событию oninput */
+      applyVol();
+      actx.onstatechange = function(){ if(actx && actx.state === "running") fadeMusicIn(8); };
+      if(actx.state === "running") fadeMusicIn(8);   /* страница уже активна — вход сразу */
+      started=true;
+    }catch(e){}
+  }
+  function clank(freq, vol){
+    if(!actx) return;
+    const t=actx.currentTime;
+    const src=actx.createBufferSource(); src.buffer=noiseBuf;
+    const bp=actx.createBiquadFilter(); bp.type="bandpass"; bp.frequency.value=freq; bp.Q.value=6;
+    const g=actx.createGain(); g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.25);
+    src.connect(bp); bp.connect(g); g.connect(master); src.start(t); src.stop(t+0.3);
+  }
+  function thud(){
+    if(!actx) return;
+    const t=actx.currentTime;
+    const o=actx.createOscillator(); o.type="sine"; o.frequency.setValueAtTime(90,t);
+    o.frequency.exponentialRampToValueAtTime(35,t+0.3);
+    const g=actx.createGain(); g.gain.setValueAtTime(0.6,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.4);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t+0.4);
+  }
+  function descend(){
+    if(!actx) return;
+    const t=actx.currentTime;
+    const o=actx.createOscillator(); o.type="sawtooth"; o.frequency.setValueAtTime(220,t);
+    o.frequency.exponentialRampToValueAtTime(60,t+2.4);
+    const lp=actx.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=400;
+    const g=actx.createGain(); g.gain.setValueAtTime(0.0,t); g.gain.linearRampToValueAtTime(0.25,t+0.4);
+    g.gain.exponentialRampToValueAtTime(0.001,t+2.6);
+    o.connect(lp); lp.connect(g); g.connect(master); o.start(t); o.stop(t+2.6);
+  }
+  function relay(){
+    if(!actx || actx.state!=="running") return;
+    const t=actx.currentTime;
+    const src=actx.createBufferSource(); src.buffer=noiseBuf;
+    const hp=actx.createBiquadFilter(); hp.type="highpass"; hp.frequency.value=2600;
+    const g=actx.createGain(); g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(0.22,t+0.004); g.gain.exponentialRampToValueAtTime(0.0001,t+0.05);
+    src.connect(hp); hp.connect(g); g.connect(master); src.start(t); src.stop(t+0.07);
+    const o=actx.createOscillator(); o.type="square"; o.frequency.setValueAtTime(190,t);
+    o.frequency.exponentialRampToValueAtTime(95,t+0.04);
+    const g2=actx.createGain(); g2.gain.setValueAtTime(0.06,t); g2.gain.exponentialRampToValueAtTime(0.0001,t+0.06);
+    o.connect(g2); g2.connect(master); o.start(t); o.stop(t+0.07);
+  }
+  function unlockAudio(){
+    initAudio();
+    if(!actx || actx.state === "running") return;
+    const p = actx.resume();                 /* браузер может отказать без жеста */
+    if(p && p.then) p.then(function(){ fadeMusicIn(8); }, function(){});
+  }
+
+  /* ---------- ползунки ---------- */
+  const sVol=document.getElementById("sVol"), vVol=document.getElementById("vVol");
+  const sMus=document.getElementById("sMus"), vMus=document.getElementById("vMus");
+  const sLight=document.getElementById("sLight"), vLight=document.getElementById("vLight");
+
+  function applyVol(){ vVol.textContent=sVol.value+"%"; if(master) master.gain.value=(sVol.value/100)*0.9; }
+  function applyMus(){
+    vMus.textContent=sMus.value+"%";
+    if(!musicGain || !actx) return;
+    const t=actx.currentTime;
+    musicGain.gain.cancelScheduledValues(t);
+    musicGain.gain.setValueAtTime(musicGain.gain.value, t);
+    musicGain.gain.setTargetAtTime((sMus.value/100)*0.55, t, 0.2);   /* без щелчков при драге */
+  }
+  function applyLight(){ vLight.textContent=sLight.value+"%"; root.style.setProperty("--light",(sLight.value/100).toFixed(2)); }
+  sVol.oninput=applyVol; sMus.oninput=applyMus; sLight.oninput=applyLight;
+  applyVol(); applyMus(); applyLight();
+
+  /* ---------- кнопки ---------- */
+  const settings=document.getElementById("settings");
+  const blackout=document.getElementById("blackout");
+  const blackoutText=document.getElementById("blackoutText");
+
+  function showBlackout(text, ms){
+    blackoutText.textContent=text; blackout.classList.add("show"); thud();
+    setTimeout(()=>blackout.classList.remove("show"), ms);
+  }
+
+  /* ---------- игровой режим: кабина, створки, печатная машинка ---------- */
+  /* контур дверного проёма на картинке 1672x941 — измерен по градиентам:
+     левая кромка 558, правая 1115, верх 153, шов створок 831 */
+  const IMG_W=1672, IMG_H=941;
+  const DOOR={ l:558, r:1115, t:153, b:941, seam:831 };
+  const gameEl=document.getElementById("game");
+  const cabinCv=document.getElementById("cabinCanvas");
+  const doorLCv=document.getElementById("doorL");
+  const doorRCv=document.getElementById("doorR");
+  const twEl=document.getElementById("tw");
+  const twText=document.getElementById("twText");
+  const escHint=document.getElementById("escHint");
+  const menuEl=document.getElementById("menu");
+  let cabinImg=null;
+  let gameOn=false, busy=false, seqToken=0;
+
+  /* раскладка холстов под тот же cover, что у фоновой картинки .bg */
+  function layoutGame(){
+    if(!cabinImg) return;
+    const vw=window.innerWidth, vh=window.innerHeight;
+    const dpr=Math.min(window.devicePixelRatio||1, 2);
+    const sc=Math.max(vw/IMG_W, vh/IMG_H);
+    const dw=IMG_W*sc, dh=IMG_H*sc;
+    const ox=(vw-dw)/2, oy=(vh-dh)/2;
+    cabinCv.width=Math.round(vw*dpr); cabinCv.height=Math.round(vh*dpr);
+    cabinCv.style.width=vw+"px"; cabinCv.style.height=vh+"px";
+    cabinCv.style.left="0px"; cabinCv.style.top="0px";
+    const c=cabinCv.getContext("2d");
+    c.setTransform(dpr,0,0,dpr,0,0);
+    c.fillStyle="#000"; c.fillRect(0,0,vw,vh);
+    c.drawImage(cabinImg, ox, oy, dw, dh);
+    /* проём — пустая чернота, без комнат и стен */
+    c.fillStyle="#000";
+    c.fillRect(ox+DOOR.l*sc, oy+DOOR.t*sc, (DOOR.r-DOOR.l)*sc, (DOOR.b-DOOR.t)*sc);
+    function panel(cv, sx, sw){
+      const w=sw*sc, h=(DOOR.b-DOOR.t)*sc;
+      cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr);
+      cv.style.width=w+"px"; cv.style.height=h+"px";
+      cv.style.left=(ox+sx*sc)+"px"; cv.style.top=(oy+DOOR.t*sc)+"px";
+      const g=cv.getContext("2d");
+      g.setTransform(dpr,0,0,dpr,0,0);
+      g.drawImage(cabinImg, sx, DOOR.t, sw, DOOR.b-DOOR.t, 0, 0, w, h);
+    }
+    panel(doorLCv, DOOR.l, DOOR.seam-DOOR.l);
+    panel(doorRCv, DOOR.seam, DOOR.r-DOOR.seam);
+  }
+  if(typeof Image!=="undefined"){
+    const im=new Image();
+    im.onload=function(){ cabinImg=im; layoutGame(); };
+    im.src="images/elevator-interior.png";
+  }
+  window.addEventListener("resize", layoutGame);
+
+  /* тихий щелчок клавиши печатной машинки */
+  function tick(){
+    if(!actx || !noiseBuf) return;
+    const t=actx.currentTime;
+    const src=actx.createBufferSource(); src.buffer=noiseBuf;
+    src.playbackRate.value=0.9+Math.random()*0.35;
+    const bp=actx.createBiquadFilter(); bp.type="bandpass";
+    bp.frequency.value=1900+Math.random()*1100; bp.Q.value=7;
+    const g=actx.createGain(); g.gain.setValueAtTime(0.05,t);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+0.035);
+    src.connect(bp); bp.connect(g); g.connect(master);
+    src.start(t); src.stop(t+0.05);
+  }
+
+  /* тихий гул лампы, пока печатается надпись */
+  let humNodes=null;
+  function startTypeHum(){
+    if(!actx || humNodes) return;
+    const t=actx.currentTime;
+    const o1=actx.createOscillator(); o1.type="sine"; o1.frequency.value=50;
+    const o2=actx.createOscillator(); o2.type="sine"; o2.frequency.value=100;
+    const g=actx.createGain(); g.gain.setValueAtTime(0.0001,t);
+    g.gain.linearRampToValueAtTime(0.016,t+0.45);
+    o1.connect(g); o2.connect(g); g.connect(master);
+    o1.start(t); o2.start(t);
+    humNodes={o1:o1,o2:o2,g:g};
+  }
+  function stopTypeHum(){
+    if(!humNodes) return;
+    const t=actx.currentTime, h=humNodes; humNodes=null;
+    h.g.gain.cancelScheduledValues(t);
+    h.g.gain.setValueAtTime(h.g.gain.value,t);
+    h.g.gain.linearRampToValueAtTime(0.0001,t+0.35);
+    h.o1.stop(t+0.4); h.o2.stop(t+0.4);
+  }
+
+  /* тяжёлый металл: низкий гул + скрежет + лязг в конце */
+  function doorsSound(token){
+    if(!actx || !noiseBuf) return;
+    const t=actx.currentTime;
+    const src=actx.createBufferSource(); src.buffer=noiseBuf; src.loop=true;
+    const lp=actx.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=170;
+    const g=actx.createGain(); g.gain.setValueAtTime(0.0001,t);
+    g.gain.linearRampToValueAtTime(0.5,t+0.55);
+    g.gain.setValueAtTime(0.5,t+2.1);
+    g.gain.linearRampToValueAtTime(0.0001,t+2.9);
+    src.connect(lp); lp.connect(g); g.connect(master);
+    src.start(t); src.stop(t+3.0);
+    const src2=actx.createBufferSource(); src2.buffer=noiseBuf; src2.loop=true;
+    const bp=actx.createBiquadFilter(); bp.type="bandpass"; bp.Q.value=9;
+    bp.frequency.setValueAtTime(950,t);
+    bp.frequency.linearRampToValueAtTime(320,t+2.4);
+    const g2=actx.createGain(); g2.gain.setValueAtTime(0.0001,t);
+    g2.gain.linearRampToValueAtTime(0.10,t+0.5);
+    g2.gain.linearRampToValueAtTime(0.0001,t+2.6);
+    src2.connect(bp); bp.connect(g2); g2.connect(master);
+    src2.start(t); src2.stop(t+2.7);
+    setTimeout(function(){ if(token===seqToken){ clank(240,0.55); thud(); } }, 2850);
+  }
+
+  /* надпись печатается буква за буквой */
+  function typeText(text, token, done){
+    twText.textContent="";
+    twEl.classList.add("on");
+    startTypeHum();
+    let i=0;
+    (function step(){
+      if(token!==seqToken){ stopTypeHum(); return; }
+      if(i>=text.length){ stopTypeHum(); if(done) done(); return; }
+      const ch=text[i];
+      twText.textContent+=ch;
+      if(ch!==" ") tick();
+      i++;
+      setTimeout(step, 90+Math.random()*75);
+    })();
+  }
+
+  /* возврат в меню по Esc */
+  function exitGame(){
+    const token=++seqToken;
+    busy=false; gameOn=false;
+    stopTypeHum();
+    twEl.classList.remove("on");
+    escHint.classList.remove("on");
+    blackoutText.textContent="";
+    blackout.classList.add("show");
+    thud();
+    setTimeout(function(){
+      if(token!==seqToken) return;
+      doorLCv.style.transition="none"; doorRCv.style.transition="none";
+      gameEl.classList.remove("open");
+      void gameEl.offsetWidth;
+      doorLCv.style.transition=""; doorRCv.style.transition="";
+      gameEl.classList.remove("on");
+      menuEl.classList.remove("hide");
+      blackout.classList.remove("show");
+    }, 950);
+  }
+
+  document.getElementById("btnPlay").addEventListener("click", function(){
+    if(busy || gameOn) return;
+    busy=true;
+    const token=++seqToken;
+    initAudio(); unlockAudio(); clank(1800,0.4);
+    menuEl.classList.add("hide");                        /* меню скрывается */
+    blackoutText.textContent="";
+    blackout.classList.add("show");                      /* экран уходит в черноту */
+    setTimeout(function(){
+      if(token!==seqToken) return;
+      descend();                                         /* глубокий спуск лифта */
+      setTimeout(function(){ if(token===seqToken) clank(320,0.5); }, 900);  /* лязг троса */
+      typeText("Лифт едет вниз...", token, function(){
+        if(token!==seqToken) return;
+        setTimeout(function(){
+          if(token!==seqToken) return;
+          twEl.classList.remove("on");                   /* надпись гаснет */
+          blackout.classList.remove("show");             /* свет возвращается */
+          gameEl.classList.add("on");                    /* та же кабина, двери закрыты */
+          setTimeout(function(){
+            if(token!==seqToken) return;
+            doorsSound(token);                           /* тяжёлый металл */
+            gameEl.classList.add("open");                /* створки разъезжаются */
+            gameOn=true; busy=false;
+            setTimeout(function(){ if(token===seqToken) escHint.classList.add("on"); }, 3200);
+          }, 1000);
+        }, 1000);
+      });
+    }, 1500);
+  });
+  document.getElementById("btnSettings").addEventListener("click", function(){
+    initAudio(); clank(1200,0.35); settings.classList.add("open");
+  });
+  document.getElementById("btnExit").addEventListener("click", function(){
+    initAudio(); clank(900,0.5); thud(); showBlackout("выход закрыт.", 2200);
+  });
+  document.getElementById("btnBack").addEventListener("click", function(){
+    clank(1500,0.3); settings.classList.remove("open");
+  });
+
+  /* щелчок реле лифтовой кнопки при наведении */
+  document.querySelectorAll(".mbtn").forEach(function(b){
+    b.addEventListener("mouseenter", function(){ unlockAudio(); relay(); });
+  });
+  /* ---------- автозапуск музыки ----------
+     Пробуем стартовать немедленно: если страница уже получила активацию,
+     звук подхватится без единого клика. Иначе ловим первый попавшийся жест,
+     фокус вкладки и дополнительно стучимся в контекст раз в ~1.2с. */
+  ["pointerdown","mousedown","keydown","touchstart","wheel","mousemove"].forEach(function(ev){
+    document.addEventListener(ev, unlockAudio, { passive:true });
+  });
+  window.addEventListener("focus", unlockAudio);
+  document.addEventListener("visibilitychange", unlockAudio);
+  let knocks = 0;
+  const resumeKnock = setInterval(function(){
+    if(actx && actx.state === "running"){ clearInterval(resumeKnock); return; }
+    if(++knocks > 30){ clearInterval(resumeKnock); return; }   /* не стучаться вечно */
+    unlockAudio();
+  }, 1200);
+  unlockAudio();
+
+  document.addEventListener("keydown", function(e){
+    if(e.key!=="Escape") return;
+    if(gameOn || busy) exitGame();
+    else settings.classList.remove("open");
+  });
+
+})();
+</script>
+</body>
+</html>
