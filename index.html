@@ -211,6 +211,27 @@
       inset -16px 0 20px -8px rgba(0,0,0,.9),
       inset 0 12px 16px -6px rgba(0,0,0,.75);
   }
+  /* объёмные металлические косяки поверх дверей: тёмный паз-щель внутри,
+     слабый блик потолочной лампы на внешней кромке */
+  .jamb{ position:absolute; pointer-events:none; }
+  .jamb-l{
+    background:
+      linear-gradient(180deg, rgba(205,210,215,.10), rgba(0,0,0,0) 32%),
+      linear-gradient(90deg, #2b2e33 0%, #17181b 45%, #040405 100%);
+    box-shadow:
+      inset 2px 0 0 rgba(215,220,225,.30),
+      inset 1px 0 4px rgba(215,220,225,.12),
+      inset -4px 0 9px rgba(0,0,0,.95);
+  }
+  .jamb-r{
+    background:
+      linear-gradient(180deg, rgba(205,210,215,.10), rgba(0,0,0,0) 32%),
+      linear-gradient(270deg, #2b2e33 0%, #17181b 45%, #040405 100%);
+    box-shadow:
+      inset -2px 0 0 rgba(215,220,225,.30),
+      inset -1px 0 4px rgba(215,220,225,.12),
+      inset 4px 0 9px rgba(0,0,0,.95);
+  }
   #doorL,#doorR{ transition:transform 3s cubic-bezier(.7,.02,.3,1); will-change:transform; }
   .game.open #doorL{ transform:translateX(-101%); }
   .game.open #doorR{ transform:translateX(101%); }
@@ -301,6 +322,8 @@
       <canvas id="doorR"></canvas>
     </div>
     <div class="doorway-shade" id="doorwayShade"></div>
+    <div class="jamb jamb-l" id="jambL"></div>
+    <div class="jamb jamb-r" id="jambR"></div>
     <div class="flicker"></div>
   </div>
   <div class="tw" id="tw"><span id="twText"></span></div>
@@ -557,6 +580,8 @@
   const doorRCv=document.getElementById("doorR");
   const doorwayEl=document.getElementById("doorway");
   const doorwayShade=document.getElementById("doorwayShade");
+  const jambL=document.getElementById("jambL");
+  const jambR=document.getElementById("jambR");
   const twEl=document.getElementById("tw");
   const twText=document.getElementById("twText");
   const escHint=document.getElementById("escHint");
@@ -569,7 +594,8 @@
     if(!cabinImg) return;
     const vw=window.innerWidth, vh=window.innerHeight;
     const dpr=Math.min(window.devicePixelRatio||1, 2);
-    const sc=Math.max(vw/IMG_W, vh/IMG_H);
+    /* contain: вся кабина целиком в кадре, без обрезки панели кнопок справа */
+    const sc=Math.min(vw/IMG_W, vh/IMG_H);
     const dw=IMG_W*sc, dh=IMG_H*sc;
     const ox=(vw-dw)/2, oy=(vh-dh)/2;
     cabinCv.width=Math.round(vw*dpr); cabinCv.height=Math.round(vh*dpr);
@@ -588,6 +614,12 @@
     doorwayEl.style.width=dw2+"px"; doorwayEl.style.height=dh2+"px";
     doorwayShade.style.left=dx+"px"; doorwayShade.style.top=dy+"px";
     doorwayShade.style.width=dw2+"px"; doorwayShade.style.height=dh2+"px";
+    /* косяки 18–24 px поверх дверей: створки уходят под них в тёмный паз */
+    const jw=Math.max(18, Math.min(24, 22*sc));
+    jambL.style.left=dx+"px"; jambL.style.top=dy+"px";
+    jambL.style.width=jw+"px"; jambL.style.height=dh2+"px";
+    jambR.style.left=(dx+dw2-jw)+"px"; jambR.style.top=dy+"px";
+    jambR.style.width=jw+"px"; jambR.style.height=dh2+"px";
     function panel(cv, sx, sw){
       const w=sw*sc, h=(DOOR.b-DOOR.t)*sc;
       cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr);
