@@ -342,6 +342,15 @@
     opacity:0; pointer-events:none;
   }
   .warn.on{ animation:warnBlink .48s steps(1) infinite; }
+  .game.jolt{ animation:cabJolt .6s cubic-bezier(.36,.07,.19,.97) 1; }
+  @keyframes cabJolt{
+    0%,100%{transform:translate(0,0)}
+    18%{transform:translate(-10px,4px)}
+    36%{transform:translate(9px,-6px)}
+    54%{transform:translate(-7px,3px)}
+    72%{transform:translate(6px,-2px)}
+    88%{transform:translate(-3px,1px)}
+  }
   @keyframes warnBlink{ 0%,58%{opacity:1} 59%,100%{opacity:.12} }
   .screamer{
     position:fixed; inset:0; z-index:60; background:#000;
@@ -737,7 +746,8 @@
   /* состояние маньяка (объявляется заранее: layoutGame может быть вызвана из onload) */
   let monsterKey=null;
   let monsterState=0;            /* 0 нет | 1 стоит в конце | 2 идёт | 3 скример */
-  let monsterStart=0, approachDur=4200, idleDeadline=0;
+  let monsterStart=0, approachDur=4200, idleDeadline=0, monsterEta=0;
+  let denied=false, monsterLastNow=0;
   let monsterRaf=0, firstEncounterPending=true;   /* первый этаж — встреча гарантирована */
   const menuEl=document.getElementById("menu");
   let cabinImg=null, corrImg=null;
@@ -938,7 +948,7 @@
         const d=g.getImageData(0,0,cv.width,cv.height); const p=d.data;
         for(let i=0;i<p.length;i+=4){                 /* чёрный фон -> прозрачность */
           const l=(p[i]*2+p[i+1]*3+p[i+2])>>2;
-          let a=(l-10)/60; a=a<0?0:(a>1?1:a); a=a*a*(3-2*a);
+          let a=(l-8)/24;  a=a<0?0:(a>1?1:a); a=a*a*(3-2*a);
           p[i+3]=Math.round(255*a);
         }
         g.putImageData(d,0,0);
@@ -999,7 +1009,7 @@
     g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,cw,ch);
     let te=0, sway=Math.sin(now*0.0016)*2.2;
     if(monsterState!==1){
-      let t=(now-monsterStart)/approachDur; t=Math.max(0,Math.min(1,t)); te=Math.pow(t,1.6);
+      let t=(now-monsterStart)/Math.max(1,(monsterEta-monsterStart)); t=Math.max(0,Math.min(1,t)); te=Math.pow(t,1.6);
       sway=Math.sin(now*0.006)*(2+te*7);
     }
     const breathe=(monsterState===1)?(1+0.012*Math.sin(now*0.0021)):1;
@@ -1013,18 +1023,24 @@
   }
   function monsterFrame(now){
     if(monsterState===0) return;
+    monsterLastNow=now;
     monsterDraw(now);
     if(monsterState===1 && !idleDeadline) idleDeadline=now+3000;   /* 3 секунды тишины */
     if(monsterState===1 && now>=idleDeadline){                     /* 3 секунды молчаливо — он тронулся */
       monsterState=2; monsterStart=now;
       approachDur = floor>=40 ? 5000 : floor>=20 ? 4200 : floor>=8 ? 3300 : 2600;
+      monsterEta = monsterStart + approachDur;
       startRev(); warnEl.classList.add("on");
     }
-    if(monsterState===2 && (now-monsterStart)>=approachDur){ doScreamer(); return; }
+    if(monsterState===2 && now>=monsterEta){
+      if(denied) doorsBlocked(); else doScreamer();
+      return;
+    }
     monsterRaf=requestAnimationFrame(monsterFrame);
   }
   function spawnMonster(){
     monsterState=1; warnEl.classList.remove("on");
+    denied=false; monsterEta=0;
     growl();
     idleDeadline=0;
     cancelAnimationFrame(monsterRaf);
@@ -1036,9 +1052,28 @@
     if(firstEncounterPending){ firstEncounterPending=false; spawnMonster(); return; }  /* первый этаж — он там */
     if(Math.random()<0.5) spawnMonster();
   }
-  function monsterSafe(){
+  /* тап во время встречи: маньяк НЕ исчезает — в отчаянии бросается к закрывающимся дверям */
+  function denyMonster(){
+    if(monsterState===0) return;
+    denied=true;
+    warnEl.classList.remove("on");
+    const now=monsterLastNow||(typeof performance!=="undefined"?performance.now():0);
+    if(monsterState===1){                       /* стоял в конце — сразу бросается вперёд */
+      monsterState=2; monsterStart=now;
+      approachDur = floor>=40 ? 3600 : floor>=20 ? 3000 : floor>=8 ? 2400 : 1900;
+      monsterEta = monsterStart + approachDur;
+      startRev();
+    }else{                                      /* уже шёл — ускоряется от отчаяния */
+      monsterEta = now + (monsterEta-now)*0.72;
+      approachDur = monsterEta - monsterStart;
+    }
+  }
+  /* он врезался в закрывающиеся двери — скримера нет, кабина содрогается */
+  function doorsBlocked(){
     monsterState=0; cancelAnimationFrame(monsterRaf); stopRev();
     warnEl.classList.remove("on"); clearMonsterCv();
+    clank(110,0.95); thud();
+    if(gameEl){ gameEl.classList.add("jolt"); setTimeout(function(){ gameEl.classList.remove("jolt"); },650); }
   }
   function screamerSound(){
     if(!actx) return; const t=actx.currentTime;
@@ -1070,7 +1105,7 @@
     clank(120,0.9); thud();
   }
   function doScreamer(){
-    monsterState=0; cancelAnimationFrame(monsterRaf); stopRev();
+    monsterState=0; denied=false; cancelAnimationFrame(monsterRaf); stopRev();
     warnEl.classList.remove("on"); clearMonsterCv();
     screamerEl.classList.add("on");
     screamerSound();
@@ -1099,7 +1134,7 @@
   function exitGame(){
     const token=++seqToken;
     busy=false; gameOn=false; traveling=false;
-    monsterState=0; cancelAnimationFrame(monsterRaf); stopRev();
+    monsterState=0; denied=false; monsterEta=0; cancelAnimationFrame(monsterRaf); stopRev();
     warnEl.classList.remove("on"); screamerEl.classList.remove("on");
     clearMonsterCv();
     stopTypeHum();
@@ -1170,8 +1205,8 @@
     if(litTimer) clearTimeout(litTimer);
     litTimer=setTimeout(cabClearLit, 250);
     if(traveling) return;                                /* СПАМ НЕ СЧИТАЕТСЯ */
-    if(monsterState===1 || monsterState===2){            /* маньяк в коридоре: ТАП = спасение */
-      monsterSafe();
+    if(monsterState===1 || monsterState===2){            /* маньяк в коридоре: ТАП = не пускаем */
+      denyMonster();                                      /* он продолжает идти — но за дверями */
       travel(dir, seqToken);
       return;
     }
