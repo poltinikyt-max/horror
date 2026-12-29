@@ -702,8 +702,10 @@
   const twText=document.getElementById("twText");
   const escHint=document.getElementById("escHint");
   const menuEl=document.getElementById("menu");
-  let cabinImg=null;
+  let cabinImg=null, corrImg=null;
   let gameOn=false, busy=false, seqToken=0;
+  let floor=50;                 /* настоящий этаж кабины */
+  let traveling=false;           /* пока лифт едет, нажатия не считаются */
 
   /* раскладка холстов под тот же cover, что у фоновой картинки .bg */
   function layoutGame(){
@@ -721,9 +723,22 @@
     c.setTransform(dpr,0,0,dpr,0,0);
     c.fillStyle="#000"; c.fillRect(0,0,vw,vh);
     c.drawImage(cabinImg, ox, oy, dw, dh);
-    /* проём — пустая чернота, без комнат и стен */
-    c.fillStyle="#000";
-    c.fillRect(ox+DOOR.l*sc, oy+DOOR.t*sc, (DOOR.r-DOOR.l)*sc, (DOOR.b-DOOR.t)*sc);
+    /* проём — мрачный коридор (один и тот же на каждом этаже) */
+    const oX=ox+DOOR.l*sc, oY=oy+DOOR.t*sc, oW=(DOOR.r-DOOR.l)*sc, oH=(DOOR.b-DOOR.t)*sc;
+    if(corrImg && corrImg.naturalWidth){
+      const sc2=Math.max(oW/corrImg.naturalWidth, oH/corrImg.naturalHeight);
+      const sw=corrImg.naturalWidth*sc2, sh=corrImg.naturalHeight*sc2;
+      c.save();
+      c.beginPath(); c.rect(oX,oY,oW,oH); c.clip();
+      c.drawImage(corrImg, oX+(oW-sw)/2, oY+(oH-sh)/2, sw, sh);
+      c.fillStyle="rgba(0,0,0,0.30)"; c.fillRect(oX,oY,oW,oH);           /* коридор губой */
+      const vg=c.createRadialGradient(oX+oW/2, oY+oH*0.40, oH*0.16, oX+oW/2, oY+oH*0.52, oH*0.66);
+      vg.addColorStop(0,"rgba(0,0,0,0)"); vg.addColorStop(1,"rgba(0,0,0,0.62)");
+      c.fillStyle=vg; c.fillRect(oX,oY,oW,oH);                           /* виньетка */
+      c.restore();
+    }else{
+      c.fillStyle="#000"; c.fillRect(oX,oY,oW,oH);
+    }
     /* маска проёма строго по контуру дверей: створки не выйдут за её края */
     const dx=ox+DOOR.l*sc, dy=oy+DOOR.t*sc, dw2=(DOOR.r-DOOR.l)*sc, dh2=(DOOR.b-DOOR.t)*sc;
     doorwayEl.style.left=dx+"px"; doorwayEl.style.top=dy+"px";
@@ -779,6 +794,9 @@
     const im=new Image();
     im.onload=function(){ cabinImg=im; layoutGame(); };
     im.src="images/elevator-interior.png";
+    const im2=new Image();
+    im2.onload=function(){ corrImg=im2; layoutGame(); };
+    im2.src="images/corridor.png";
   }
   window.addEventListener("resize", layoutGame);
 
@@ -842,6 +860,21 @@
     setTimeout(function(){ if(token===seqToken){ clank(240,0.55); thud(); } }, 2850);
   }
 
+  /* створки закрываются */
+  function doorsCloseSound(token){
+    if(!actx || !noiseBuf) return;
+    const t=actx.currentTime;
+    const src=actx.createBufferSource(); src.buffer=noiseBuf; src.loop=true;
+    const lp=actx.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=200;
+    const g=actx.createGain(); g.gain.setValueAtTime(0.0001,t);
+    g.gain.linearRampToValueAtTime(0.4,t+0.4);
+    g.gain.setValueAtTime(0.4,t+1.9);
+    g.gain.linearRampToValueAtTime(0.0001,t+2.6);
+    src.connect(lp); lp.connect(g); g.connect(master);
+    src.start(t); src.stop(t+2.7);
+    setTimeout(function(){ if(token===seqToken) clank(200,0.5); }, 2600);   /* створки сошлись */
+  }
+
   /* надпись печатается буква за буквой */
   function typeText(text, token, done){
     twText.textContent="";
@@ -862,7 +895,7 @@
   /* возврат в меню по Esc */
   function exitGame(){
     const token=++seqToken;
-    busy=false; gameOn=false;
+    busy=false; gameOn=false; traveling=false;
     stopTypeHum();
     twEl.classList.remove("on");
     escHint.classList.remove("on");
@@ -885,29 +918,59 @@
     }, 950);
   }
 
-  /* кнопки панели кабины: подсветка на 1 секунду, взаимно исключающие вызовы */
+  /* ===== кнопки панели: поездка на этаж ровно на 1, независимо от спама ===== */
   let litTimer=null;
-  function cabClearLit(){
-    cabBtnUp.classList.remove("lit");
-    cabBtnDown.classList.remove("lit");
-  }
-  function cabPress(btn){
-    if(!gameEl.classList.contains("on")) return;         /* только внутри игры */
-    btn.classList.add("pressed");
-    setTimeout(function(){ btn.classList.remove("pressed"); }, 170);
-    relay(); clank(520, 0.12);                           /* щелчок реле + металлический стук */
-    cabClearLit();                                       /* только один активный вызов */
-    btn.classList.add("lit");
-    if(litTimer) clearTimeout(litTimer);
-    litTimer=setTimeout(cabClearLit, 250);               /* мгновенное вспыхивание ~0.25 с */
-    if(cabDisplay.classList.contains("on")){              /* дисплей подмигивает при вызове */
+  function setDisplay(n, blink){
+    cabDisplay.textContent=n;
+    if(blink){
       cabDisplay.classList.remove("blink");
       void cabDisplay.offsetWidth;
       cabDisplay.classList.add("blink");
     }
   }
-  cabBtnUp.addEventListener("click", function(){ cabPress(cabBtnUp); });
-  cabBtnDown.addEventListener("click", function(){ cabPress(cabBtnDown); });
+  function cabClearLit(){
+    cabBtnUp.classList.remove("lit");
+    cabBtnDown.classList.remove("lit");
+  }
+  /* поездка: закрыть двери -> ехать -> по прибытии сменить этаж ровно на 1 -> открыть */
+  function travel(dir, token){
+    traveling=true;
+    gameEl.classList.remove("open");                     /* створки закрываются */
+    doorsCloseSound(token);
+    setTimeout(function(){                               /* лифт тронулся */
+      if(token!==seqToken) return;
+      descend(); clank(320,0.4);
+      setTimeout(function(){ if(token===seqToken) clank(520,0.18); }, 2100);
+    }, 1500);
+    setTimeout(function(){                               /* кабина доехала */
+      if(token!==seqToken) return;
+      floor=Math.min(99, Math.max(0, floor+dir));
+      setDisplay(floor, true);
+    }, 5200);
+    setTimeout(function(){                               /* створки открываются: тот же коридор */
+      if(token!==seqToken) return;
+      doorsSound(token);
+      gameEl.classList.add("open");
+      traveling=false;
+    }, 5900);
+  }
+  function cabPress(btn, dir){
+    if(!gameEl.classList.contains("on")) return;         /* только внутри игры */
+    btn.classList.add("pressed");
+    setTimeout(function(){ btn.classList.remove("pressed"); }, 170);
+    relay(); clank(520, 0.12);                           /* щелчок реле + металлический стук */
+    btn.classList.add("lit");                            /* короткое вспыхивание */
+    if(litTimer) clearTimeout(litTimer);
+    litTimer=setTimeout(cabClearLit, 250);
+    if(traveling) return;                                /* СПАМ НЕ СЧИТАЕТСЯ */
+    if((dir>0 && floor>=99) || (dir<0 && floor<=0)){     /* выше/ниже нельзя */
+      setDisplay(floor, true);
+      return;
+    }
+    travel(dir, seqToken);
+  }
+  cabBtnUp.addEventListener("click", function(){ cabPress(cabBtnUp, +1); });
+  cabBtnDown.addEventListener("click", function(){ cabPress(cabBtnDown, -1); });
 
   document.getElementById("btnPlay").addEventListener("click", function(){
     if(busy || gameOn) return;
@@ -928,7 +991,12 @@
           twEl.classList.remove("on");                   /* надпись гаснет */
           blackout.classList.remove("show");             /* свет возвращается */
           gameEl.classList.add("on");                    /* та же кабина, двери закрыты */
-          setTimeout(function(){ if(token===seqToken) cabDisplay.classList.add("on"); }, 750); /* загорается «50» */
+          setTimeout(function(){
+            if(token!==seqToken) return;
+            floor=Math.max(0, floor-1);                  /* «Лифт едет вниз...» — этаж по arrival */
+            setDisplay(floor);
+            cabDisplay.classList.add("on");
+          }, 750);
           setTimeout(function(){
             if(token!==seqToken) return;
             doorsSound(token);                           /* тяжёлый металл */
