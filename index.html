@@ -6,7 +6,7 @@
   <title>ЛИФТ №13</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@300;400;500;600&family=Jost:wght@300;400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@300;400;500;600&family=Jost:wght@300;400;500&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
 <style>
   :root{
     --light:        1;          /* яркость сцены, управляется ползунком */
@@ -201,9 +201,172 @@
   }
   .game.on{ opacity:1; }
   .game canvas{ position:absolute; display:block; }
+  /* маска дверного проёма: створки уходят за косяки и не наезжают на стены кабины */
+  .doorway{ position:absolute; overflow:hidden; } /* фон прозрачный: проём рисует кабина (коридор) */
+  /* тонкая тёмная тень по краям проёма — глубина щели, куда уходят двери */
+  .doorway-shade{
+    position:absolute; pointer-events:none;
+    box-shadow:
+      inset 16px 0 20px -8px rgba(0,0,0,.9),
+      inset -16px 0 20px -8px rgba(0,0,0,.9),
+      inset 0 12px 16px -6px rgba(0,0,0,.75);
+  }
+  /* ===== Портал (обвязка) лифтовой двери поверх створок =====
+     Створки уходят в пазы между обвязкой и стеной — как в настоящем лифте. */
+  .portal{ position:absolute; pointer-events:none; }
+
+  /* боковые косяки: внешний кант с бликом лампы -> металл -> тёмный паз (щель) у проёма */
+  .jamb-l{
+    background:
+      linear-gradient(180deg, rgba(215,220,225,.13), rgba(0,0,0,0) 30%),
+      linear-gradient(90deg, #34373d 0 6%, #1b1c20 22%, #2a2c31 46%, #141518 68%, #050506 88%, #000 100%);
+    box-shadow:
+      inset 2px 0 0 rgba(220,225,230,.34),
+      inset 5px 0 6px -3px rgba(220,225,230,.10),
+      inset -3px 0 6px rgba(0,0,0,.7);
+  }
+  .jamb-r{
+    background:
+      linear-gradient(180deg, rgba(215,220,225,.13), rgba(0,0,0,0) 30%),
+      linear-gradient(270deg, #34373d 0 6%, #1b1c20 22%, #2a2c31 46%, #141518 68%, #050506 88%, #000 100%);
+    box-shadow:
+      inset -2px 0 0 rgba(220,225,230,.34),
+      inset -5px 0 6px -3px rgba(220,225,230,.10),
+      inset 3px 0 6px rgba(0,0,0,.7);
+  }
+  /* щель-паз внутри косяка — туда и уходит кромка створки */
+  .slot{ position:absolute; top:0; bottom:0; background:#000;
+         box-shadow: inset 0 0 8px 2px #000, 0 0 2px rgba(0,0,0,.9); }
+  .jamb-l .slot{ right:0; box-shadow: inset -2px 0 3px rgba(0,0,0,1), inset 1px 0 1px rgba(190,200,210,.16); }
+  .jamb-r .slot{ left:0;  box-shadow: inset 2px 0 3px rgba(0,0,0,1), inset -1px 0 1px rgba(190,200,210,.16); }
+
+  /* верхняя балка портала: металл, снизу — тёмный паз */
+  .portal-top{
+    background:
+      linear-gradient(180deg, #3a3d43 0%, #22232a 26%, #2c2e34 52%, #101116 78%, #000 100%);
+    box-shadow:
+      inset 0 2px 0 rgba(220,225,230,.28),
+      inset 0 -5px 8px -2px rgba(0,0,0,.95);
+  }
+  .portal-top::after{ /* щель над створками */
+    content:""; position:absolute; left:0; right:0; bottom:0; height:6px;
+    background:#000; box-shadow: inset 0 2px 2px #000, 0 1px 0 rgba(190,200,210,.14);
+  }
+  /* ===== панель кабины: дисплей этажей и кнопки с подсветкой ===== */
+  .cab-display{
+    position:absolute; display:flex; align-items:center; justify-content:center;
+    background:#020202; border-radius:2px; pointer-events:none; opacity:0;
+    font-family:'Share Tech Mono',monospace; color:#ffb03a; letter-spacing:.14em;
+    text-shadow: 0 0 6px rgba(255,176,58,.95), 0 0 16px rgba(255,176,58,.5), 0 0 42px rgba(255,176,58,.25);
+    box-shadow: inset 0 0 10px 2px #000, inset 0 0 0 1px rgba(255,255,255,.03), inset 0 2px 3px rgba(255,255,255,.05);
+    transition: opacity .3s;
+  }
+  .cab-display.on{ opacity:1; animation:dispOn .9s steps(1) 1; }
+  @keyframes dispOn{ 0%{opacity:0} 15%{opacity:1} 28%{opacity:.25} 41%{opacity:1} 57%{opacity:.45} 72%{opacity:1} 100%{opacity:1} }
+  .cab-display.blink{ animation:dispBlink .32s steps(1) 1; }
+  @keyframes dispBlink{ 0%{opacity:.35} 60%{opacity:1} 100%{opacity:1} }
+
+  .cab-btn{
+    position:absolute; border:none; border-radius:50%; cursor:pointer; outline:none;
+    pointer-events:auto; padding:0; -webkit-tap-highlight-color:transparent;
+    background:
+      radial-gradient(circle at 38% 34%, rgba(210,215,220,.16), rgba(24,24,27,.28) 52%, rgba(0,0,0,.42) 88%);
+    box-shadow:
+      inset 0 1px 2px rgba(220,225,230,.30),
+      inset 0 -7px 12px rgba(0,0,0,.75),
+      0 0 10px 1px rgba(255,176,58,.22),
+      0 0 34px 4px rgba(255,176,58,.10);
+    transition: transform .12s ease, box-shadow .22s ease, background .22s ease;
+  }
+  .cab-btn::after{ /* тёплые лучи от кнопки (подсветка) */
+    content:""; position:absolute; border-radius:50%; pointer-events:none;
+    inset:18%;
+    background: radial-gradient(circle, rgba(255,192,105,.30), rgba(255,192,105,.07) 58%, transparent 78%);
+    transition: background .25s ease;
+  }
+  .cab-btn:hover{
+    box-shadow:
+      inset 0 1px 2px rgba(220,225,230,.34),
+      inset 0 -7px 12px rgba(0,0,0,.75),
+      0 0 14px 2px rgba(255,176,58,.40),
+      0 0 48px 8px rgba(255,176,58,.18);
+  }
+  .cab-btn:hover::after{ background: radial-gradient(circle, rgba(255,196,110,.48), rgba(255,192,105,.12) 58%, transparent 80%); }
+  /* нажатая кнопка: утапливается внутрь */
+  .cab-btn.pressed{
+    transform: scale(.88);
+    background: radial-gradient(circle at 42% 38%, rgba(160,165,175,.10), rgba(10,10,12,.45) 60%, rgba(0,0,0,.6) 100%);
+    box-shadow:
+      inset 0 4px 10px rgba(0,0,0,.85),
+      inset 0 -1px 2px rgba(220,225,230,.10),
+      0 0 8px 1px rgba(255,176,58,.30);
+  }
+  /* «вызов принят»: кнопка остаётся подсвеченной */
+  .cab-btn.lit{
+    background: radial-gradient(circle at 42% 36%, rgba(255,205,120,.55), rgba(120,70,15,.55) 62%, rgba(20,10,2,.6) 100%);
+    box-shadow:
+      inset 0 1px 3px rgba(255,235,190,.55),
+      inset 0 -4px 8px rgba(60,25,0,.65),
+      0 0 14px 3px rgba(255,176,58,.65),
+      0 0 52px 10px rgba(255,176,58,.28);
+  }
+  .cab-btn.lit::after{ background: radial-gradient(circle, rgba(255,215,140,.75), rgba(255,190,95,.18) 60%, transparent 80%); }
+
+  /* порог (направляющая) внизу: паз по центру */
+  .portal-sill{
+    background:
+      linear-gradient(180deg, #26272c 0%, #16171b 55%, #050506 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(220,225,230,.20),
+      inset 0 3px 3px -2px #000;
+  }
+  .portal-sill::after{
+    content:""; position:absolute; left:6%; right:6%; top:1px; height:2px; background:#000;
+    box-shadow: 0 1px 0 rgba(190,200,210,.18);
+  }
+  /* затемнение створки у щели: металл «ныряет» в тень кармана */
+  .leaf-shade{ position:absolute; top:0; bottom:0; pointer-events:none; mix-blend-mode:multiply; }
+  .leaf-shade-l{ background:linear-gradient(90deg, #000 0%, #2a2a2a 34%, transparent 100%); }
+  .leaf-shade-r{ background:linear-gradient(270deg, #000 0%, #2a2a2a 34%, transparent 100%); }
   #doorL,#doorR{ transition:transform 3s cubic-bezier(.7,.02,.3,1); will-change:transform; }
   .game.open #doorL{ transform:translateX(-101%); }
   .game.open #doorR{ transform:translateX(101%); }
+
+  /* ===== МАНЬЯК В КОРИДОРЕ / скример / предупреждение ===== */
+  #monsterCv{ position:absolute; pointer-events:none; }
+  .warn{
+    position:absolute; left:50%; bottom:13%; transform:translateX(-50%);
+    z-index:5; font-family:'Bebas Neue',sans-serif; font-size:clamp(13px,2vmin,19px);
+    letter-spacing:.32em; white-space:nowrap; color:#ff2b2b; text-transform:uppercase;
+    text-shadow:0 0 8px rgba(255,40,40,.85),0 0 26px rgba(255,40,40,.4);
+    opacity:0; pointer-events:none;
+  }
+  .warn.on{ animation:warnBlink .48s steps(1) infinite; }
+  .game.jolt{ animation:cabJolt .6s cubic-bezier(.36,.07,.19,.97) 1; }
+  @keyframes cabJolt{
+    0%,100%{transform:translate(0,0)}
+    18%{transform:translate(-10px,4px)}
+    36%{transform:translate(9px,-6px)}
+    54%{transform:translate(-7px,3px)}
+    72%{transform:translate(6px,-2px)}
+    88%{transform:translate(-3px,1px)}
+  }
+  @keyframes warnBlink{ 0%,58%{opacity:1} 59%,100%{opacity:.12} }
+  .screamer{
+    position:fixed; inset:0; z-index:60; background:#000;
+    background-image:url("images/screamer.png"); background-size:cover; background-position:center 26%;
+    opacity:0; pointer-events:none;
+  }
+  .screamer.on{ opacity:1; animation:screamShake .1s steps(1) infinite; }
+  @keyframes screamShake{
+    0%{transform:scale(1.03) translate(0,0)}
+    25%{transform:scale(1.07) translate(-14px,10px)}
+    50%{transform:scale(1.02) translate(12px,-12px)}
+    75%{transform:scale(1.08) translate(-10px,-8px)}
+    100%{transform:scale(1.03) translate(0,0)}
+  }
+  .screamer::after{ content:""; position:absolute; inset:0;
+    background:radial-gradient(circle at 50% 38%, transparent 42%, rgba(120,0,0,.48) 100%); }
 
   /* печатная машинка: красная надпись на чёрном */
   .tw{
@@ -286,10 +449,25 @@
 
   <div class="game" id="game">
     <canvas id="cabinCanvas"></canvas>
-    <canvas id="doorL"></canvas>
-    <canvas id="doorR"></canvas>
+    <div class="doorway" id="doorway">
+      <canvas id="monsterCv"></canvas>
+      <canvas id="doorL"></canvas>
+      <canvas id="doorR"></canvas>
+      <div class="leaf-shade leaf-shade-l" id="leafShadeL"></div>
+      <div class="leaf-shade leaf-shade-r" id="leafShadeR"></div>
+    </div>
+    <div class="doorway-shade" id="doorwayShade"></div>
+    <div class="portal jamb-l" id="jambL"><div class="slot" id="slotL"></div></div>
+    <div class="portal jamb-r" id="jambR"><div class="slot" id="slotR"></div></div>
+    <div class="portal portal-top" id="portalTop"></div>
+    <div class="portal portal-sill" id="portalSill"></div>
+    <div class="warn" id="warn">ОНО ИДЁТ. НАЖМИ ▼</div>
+    <div class="cab-display" id="cabDisplay">50</div>
+    <button class="cab-btn cab-btn-up" id="cabBtnUp" type="button" aria-label="Этаж вверх"></button>
+    <button class="cab-btn cab-btn-down" id="cabBtnDown" type="button" aria-label="Этаж вниз"></button>
     <div class="flicker"></div>
   </div>
+  <div class="screamer" id="screamer"></div>
   <div class="tw" id="tw"><span id="twText"></span></div>
   <div class="esc-hint" id="escHint">ESC — В МЕНЮ</div>
 
@@ -538,23 +716,52 @@
      левая кромка 558, правая 1115, верх 153, шов створок 831 */
   const IMG_W=1672, IMG_H=941;
   const DOOR={ l:558, r:1115, t:153, b:941, seam:831 };
+  /* панель кнопок на картинке (замерено по пикселям) */
+  const DISP={ x:1136, y:350, w:69, h:45 };
+  const BTN_UP={ cx:1171, cy:455, r:20 };
+  const BTN_DOWN={ cx:1171, cy:510, r:20 };
   const gameEl=document.getElementById("game");
   const cabinCv=document.getElementById("cabinCanvas");
   const doorLCv=document.getElementById("doorL");
   const doorRCv=document.getElementById("doorR");
+  const doorwayEl=document.getElementById("doorway");
+  const doorwayShade=document.getElementById("doorwayShade");
+  const jambL=document.getElementById("jambL");
+  const jambR=document.getElementById("jambR");
+  const slotL=document.getElementById("slotL");
+  const slotR=document.getElementById("slotR");
+  const portalTop=document.getElementById("portalTop");
+  const portalSill=document.getElementById("portalSill");
+  const leafShadeL=document.getElementById("leafShadeL");
+  const leafShadeR=document.getElementById("leafShadeR");
+  const cabDisplay=document.getElementById("cabDisplay");
+  const cabBtnUp=document.getElementById("cabBtnUp");
+  const cabBtnDown=document.getElementById("cabBtnDown");
   const twEl=document.getElementById("tw");
   const twText=document.getElementById("twText");
   const escHint=document.getElementById("escHint");
+  const monCv=document.getElementById("monsterCv");
+  const warnEl=document.getElementById("warn");
+  const screamerEl=document.getElementById("screamer");
+  /* состояние маньяка (объявляется заранее: layoutGame может быть вызвана из onload) */
+  let monsterKey=null;
+  let monsterState=0;            /* 0 нет | 1 стоит в конце | 2 идёт | 3 скример */
+  let monsterStart=0, approachDur=4200, idleDeadline=0, monsterEta=0;
+  let denied=false, monsterLastNow=0;
+  let monsterRaf=0, firstEncounterPending=true;   /* первый этаж — встреча гарантирована */
   const menuEl=document.getElementById("menu");
-  let cabinImg=null;
+  let cabinImg=null, corrImg=null;
   let gameOn=false, busy=false, seqToken=0;
+  let floor=50;                 /* настоящий этаж кабины */
+  let traveling=false;           /* пока лифт едет, нажатия не считаются */
 
   /* раскладка холстов под тот же cover, что у фоновой картинки .bg */
   function layoutGame(){
     if(!cabinImg) return;
     const vw=window.innerWidth, vh=window.innerHeight;
     const dpr=Math.min(window.devicePixelRatio||1, 2);
-    const sc=Math.max(vw/IMG_W, vh/IMG_H);
+    /* contain: вся кабина целиком в кадре, без обрезки панели кнопок справа */
+    const sc=Math.min(vw/IMG_W, vh/IMG_H);
     const dw=IMG_W*sc, dh=IMG_H*sc;
     const ox=(vw-dw)/2, oy=(vh-dh)/2;
     cabinCv.width=Math.round(vw*dpr); cabinCv.height=Math.round(vh*dpr);
@@ -564,14 +771,74 @@
     c.setTransform(dpr,0,0,dpr,0,0);
     c.fillStyle="#000"; c.fillRect(0,0,vw,vh);
     c.drawImage(cabinImg, ox, oy, dw, dh);
-    /* проём — пустая чернота, без комнат и стен */
-    c.fillStyle="#000";
-    c.fillRect(ox+DOOR.l*sc, oy+DOOR.t*sc, (DOOR.r-DOOR.l)*sc, (DOOR.b-DOOR.t)*sc);
+    /* проём — мрачный коридор (один и тот же на каждом этаже) */
+    const oX=ox+DOOR.l*sc, oY=oy+DOOR.t*sc, oW=(DOOR.r-DOOR.l)*sc, oH=(DOOR.b-DOOR.t)*sc;
+    if(corrImg && corrImg.naturalWidth){
+      const sc2=Math.max(oW/corrImg.naturalWidth, oH/corrImg.naturalHeight);
+      const sw=corrImg.naturalWidth*sc2, sh=corrImg.naturalHeight*sc2;
+      c.save();
+      c.beginPath(); c.rect(oX,oY,oW,oH); c.clip();
+      c.drawImage(corrImg, oX+(oW-sw)/2, oY+(oH-sh)/2, sw, sh);
+      c.fillStyle="rgba(0,0,0,0.30)"; c.fillRect(oX,oY,oW,oH);           /* коридор губой */
+      const vg=c.createRadialGradient(oX+oW/2, oY+oH*0.40, oH*0.16, oX+oW/2, oY+oH*0.52, oH*0.66);
+      vg.addColorStop(0,"rgba(0,0,0,0)"); vg.addColorStop(1,"rgba(0,0,0,0.62)");
+      c.fillStyle=vg; c.fillRect(oX,oY,oW,oH);                           /* виньетка */
+      c.restore();
+    }else{
+      c.fillStyle="#000"; c.fillRect(oX,oY,oW,oH);
+    }
+    /* маска проёма строго по контуру дверей: створки не выйдут за её края */
+    const dx=ox+DOOR.l*sc, dy=oy+DOOR.t*sc, dw2=(DOOR.r-DOOR.l)*sc, dh2=(DOOR.b-DOOR.t)*sc;
+    doorwayEl.style.left=dx+"px"; doorwayEl.style.top=dy+"px";
+    doorwayEl.style.width=dw2+"px"; doorwayEl.style.height=dh2+"px";
+    doorwayShade.style.left=dx+"px"; doorwayShade.style.top=dy+"px";
+    doorwayShade.style.width=dw2+"px"; doorwayShade.style.height=dh2+"px";
+    /* ===== портал, как в настоящем лифте ===== */
+    const SLOT=Math.max(6, Math.min(9, 7*sc));        /* щель-паз у проёма */
+    const jw=SLOT+Math.max(16, Math.min(24, 20*sc));  /* косяк = паз + металл */
+    /* створки заезжают под косяки в щели */
+    jambL.style.left=dx+"px"; jambL.style.top=dy+"px";
+    jambL.style.width=jw+"px"; jambL.style.height=dh2+"px";
+    jambR.style.left=(dx+dw2-jw)+"px"; jambR.style.top=dy+"px";
+    jambR.style.width=jw+"px"; jambR.style.height=dh2+"px";
+    slotL.style.width=SLOT+"px"; slotR.style.width=SLOT+"px";
+    /* верхняя балка над створками */
+    const th=Math.max(12, Math.min(20, 16*sc));
+    portalTop.style.left=dx+"px"; portalTop.style.top=dy+"px";
+    portalTop.style.width=dw2+"px"; portalTop.style.height=th+"px";
+    /* порог с пазом внизу */
+    const sh=Math.max(5, Math.min(8, 6*sc));
+    portalSill.style.left=dx+"px"; portalSill.style.top=(dy+dh2-sh)+"px";
+    portalSill.style.width=dw2+"px"; portalSill.style.height=sh+"px";
+    /* дисплей и кнопки панели кабины */
+    cabDisplay.style.left=(ox+DISP.x*sc)+"px";
+    cabDisplay.style.top=(oy+DISP.y*sc)+"px";
+    cabDisplay.style.width=(DISP.w*sc)+"px";
+    cabDisplay.style.height=(DISP.h*sc)+"px";
+    cabDisplay.style.fontSize=Math.round(DISP.h*sc*0.52)+"px";
+    [[cabBtnUp,BTN_UP],[cabBtnDown,BTN_DOWN]].forEach(([el,b])=>{
+      const d=b.r*2*sc;
+      el.style.width=d+"px"; el.style.height=d+"px";
+      el.style.left=(ox+(b.cx-b.r)*sc)+"px";
+      el.style.top=(oy+(b.cy-b.r)*sc)+"px";
+    });
+    /* холст маньяка — в точности размером с проём */
+    if(monCv){
+      monCv.width=Math.max(1,Math.round(dw2*dpr)); monCv.height=Math.max(1,Math.round(dh2*dpr));
+      monCv.style.left="0px"; monCv.style.top="0px";
+      monCv.style.width=dw2+"px"; monCv.style.height=dh2+"px";
+      clearMonsterCv();
+      if(monsterState) monsterDraw(performance.now());
+    }
+    /* затемнение створок у щелей (внутри маски, поверх створок) */
+    const sw=Math.max(40, Math.min(70, 58*sc));
+    leafShadeL.style.left="0px";  leafShadeL.style.width=sw+"px";
+    leafShadeR.style.right="0px"; leafShadeR.style.width=sw+"px";
     function panel(cv, sx, sw){
       const w=sw*sc, h=(DOOR.b-DOOR.t)*sc;
       cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr);
       cv.style.width=w+"px"; cv.style.height=h+"px";
-      cv.style.left=(ox+sx*sc)+"px"; cv.style.top=(oy+DOOR.t*sc)+"px";
+      cv.style.left=((sx-DOOR.l)*sc)+"px"; cv.style.top="0px";   /* координаты внутри маски */
       const g=cv.getContext("2d");
       g.setTransform(dpr,0,0,dpr,0,0);
       g.drawImage(cabinImg, sx, DOOR.t, sw, DOOR.b-DOOR.t, 0, 0, w, h);
@@ -583,6 +850,9 @@
     const im=new Image();
     im.onload=function(){ cabinImg=im; layoutGame(); };
     im.src="images/elevator-interior.png";
+    const im2=new Image();
+    im2.onload=function(){ corrImg=im2; layoutGame(); };
+    im2.src="images/corridor.png";
   }
   window.addEventListener("resize", layoutGame);
 
@@ -646,6 +916,203 @@
     setTimeout(function(){ if(token===seqToken){ clank(240,0.55); thud(); } }, 2850);
   }
 
+  /* створки закрываются */
+  function doorsCloseSound(token){
+    if(!actx || !noiseBuf) return;
+    const t=actx.currentTime;
+    const src=actx.createBufferSource(); src.buffer=noiseBuf; src.loop=true;
+    const lp=actx.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=200;
+    const g=actx.createGain(); g.gain.setValueAtTime(0.0001,t);
+    g.gain.linearRampToValueAtTime(0.4,t+0.4);
+    g.gain.setValueAtTime(0.4,t+1.9);
+    g.gain.linearRampToValueAtTime(0.0001,t+2.6);
+    src.connect(lp); lp.connect(g); g.connect(master);
+    src.start(t); src.stop(t+2.7);
+    setTimeout(function(){ if(token===seqToken) clank(200,0.5); }, 2600);   /* створки сошлись */
+  }
+
+  /* ===== МАНЬЯК В КОРИДОРЕ ===== */
+  const MONSTER_OK = typeof Image!=="undefined" && typeof document.createElement==="function" && typeof requestAnimationFrame==="function";
+  function clearMonsterCv(){
+    if(!monCv) return;
+    const g=monCv.getContext && monCv.getContext("2d");
+    if(g) g.clearRect(0,0,monCv.width,monCv.height);
+  }
+  if(MONSTER_OK){
+    const mi=new Image();
+    mi.onload=function(){
+      const cv=document.createElement("canvas");
+      cv.width=mi.naturalWidth; cv.height=mi.naturalHeight;
+      const g=cv.getContext("2d"); g.drawImage(mi,0,0);
+      try{
+        const d=g.getImageData(0,0,cv.width,cv.height); const p=d.data;
+        for(let i=0;i<p.length;i+=4){                 /* чёрный фон -> прозрачность */
+          const l=(p[i]*2+p[i+1]*3+p[i+2])>>2;
+          let a=(l-8)/24;  a=a<0?0:(a>1?1:a); a=a*a*(3-2*a);
+          p[i+3]=Math.round(255*a);
+        }
+        g.putImageData(d,0,0);
+        monsterKey=cv;
+      }catch(e){ monsterKey=null; }
+      layoutGame();
+    };
+    mi.src="images/monster.png";
+  }
+  function growl(){
+    if(!actx) return; const t=actx.currentTime;
+    const o=actx.createOscillator(); o.type="sawtooth";
+    o.frequency.setValueAtTime(56,t); o.frequency.exponentialRampToValueAtTime(34,t+2.6);
+    const lp=actx.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=170; lp.Q.value=9;
+    const g=actx.createGain(); g.gain.setValueAtTime(0.0001,t);
+    g.gain.linearRampToValueAtTime(0.32,t+0.45); g.gain.exponentialRampToValueAtTime(0.0001,t+2.7);
+    o.connect(lp); lp.connect(g); g.connect(master); o.start(t); o.stop(t+2.8);
+  }
+  let revNodes=null;
+  function stopRev(){
+    if(!revNodes) return;
+    const t=actx?actx.currentTime:0;
+    try{
+      revNodes.g.gain.cancelScheduledValues(t); revNodes.g.gain.setTargetAtTime(0.0001,t,0.12);
+      revNodes.ng.gain.cancelScheduledValues(t); revNodes.ng.gain.setTargetAtTime(0.0001,t,0.12);
+      [revNodes.o,revNodes.o2,revNodes.noise,revNodes.trem].forEach(function(n){ try{ n.stop(t+0.5); }catch(e){} });
+    }catch(e){}
+    revNodes=null;
+  }
+  function startRev(){
+    if(!actx || !noiseBuf) return;
+    stopRev();
+    const t=actx.currentTime; const dur=approachDur/1000;
+    const o=actx.createOscillator(); o.type="sawtooth";
+    o.frequency.setValueAtTime(64,t); o.frequency.linearRampToValueAtTime(118,t+dur);
+    const o2=actx.createOscillator(); o2.type="square"; o2.frequency.setValueAtTime(31,t);
+    const lp=actx.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=520; lp.Q.value=7;
+    const g=actx.createGain(); g.gain.setValueAtTime(0.0001,t);
+    g.gain.linearRampToValueAtTime(0.22,t+0.5);
+    g.gain.setValueAtTime(0.22,t+Math.max(0.5,dur*0.55));
+    g.gain.linearRampToValueAtTime(0.5,t+dur);
+    const noise=actx.createBufferSource(); noise.buffer=noiseBuf; noise.loop=true;
+    const bp=actx.createBiquadFilter(); bp.type="bandpass"; bp.frequency.value=760; bp.Q.value=2.1;
+    const ng=actx.createGain(); ng.gain.setValueAtTime(0.02,t); ng.gain.linearRampToValueAtTime(0.30,t+dur);
+    const trem=actx.createOscillator(); trem.frequency.value=13.5;
+    const tg=actx.createGain(); tg.gain.value=0.45; trem.connect(tg); tg.connect(g.gain);
+    o.connect(lp); o2.connect(lp); lp.connect(g); g.connect(master);
+    noise.connect(bp); bp.connect(ng); ng.connect(master);
+    o.start(t); o2.start(t); noise.start(t); trem.start(t);
+    revNodes={o:o,o2:o2,noise:noise,trem:trem,g:g,ng:ng};
+  }
+  function monsterDraw(now){
+    if(!monCv) return;
+    const g=monCv.getContext && monCv.getContext("2d");
+    if(!g || !monsterKey) return;
+    const dpr=Math.min(window.devicePixelRatio||1,2);
+    const cw=monCv.width/dpr, ch=monCv.height/dpr;
+    g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,cw,ch);
+    let te=0, sway=Math.sin(now*0.0016)*2.2;
+    if(monsterState!==1){
+      let t=(now-monsterStart)/Math.max(1,(monsterEta-monsterStart)); t=Math.max(0,Math.min(1,t)); te=Math.pow(t,1.6);
+      sway=Math.sin(now*0.006)*(2+te*7);
+    }
+    const breathe=(monsterState===1)?(1+0.012*Math.sin(now*0.0021)):1;
+    const h=ch*(0.40+0.88*te)*breathe;
+    const w=h*(monsterKey.width/monsterKey.height);
+    const feet=ch*(0.665+0.50*te);
+    const cx=cw/2+sway;
+    g.globalAlpha=(monsterState===1)?(0.94+0.06*Math.abs(Math.sin(now*0.0013))):1;
+    g.drawImage(monsterKey,cx-w/2,feet-h,w,h);
+    g.globalAlpha=1;
+  }
+  function monsterFrame(now){
+    if(monsterState===0) return;
+    monsterLastNow=now;
+    monsterDraw(now);
+    if(monsterState===1 && !idleDeadline) idleDeadline=now+3000;   /* 3 секунды тишины */
+    if(monsterState===1 && now>=idleDeadline){                     /* 3 секунды молчаливо — он тронулся */
+      monsterState=2; monsterStart=now;
+      approachDur = floor>=40 ? 5000 : floor>=20 ? 4200 : floor>=8 ? 3300 : 2600;
+      monsterEta = monsterStart + approachDur;
+      startRev(); warnEl.classList.add("on");
+    }
+    if(monsterState===2 && now>=monsterEta){
+      if(denied) doorsBlocked(); else doScreamer();
+      return;
+    }
+    monsterRaf=requestAnimationFrame(monsterFrame);
+  }
+  function spawnMonster(){
+    monsterState=1; warnEl.classList.remove("on");
+    denied=false; monsterEta=0;
+    growl();
+    idleDeadline=0;
+    cancelAnimationFrame(monsterRaf);
+    monsterRaf=requestAnimationFrame(monsterFrame);
+  }
+  function maybeSpawnMonster(){
+    clearMonsterCv();
+    monsterState=0;
+    if(firstEncounterPending){ firstEncounterPending=false; spawnMonster(); return; }  /* первый этаж — он там */
+    if(Math.random()<0.5) spawnMonster();
+  }
+  /* тап во время встречи: маньяк НЕ исчезает — в отчаянии бросается к закрывающимся дверям */
+  function denyMonster(){
+    if(monsterState===0) return;
+    denied=true;
+    warnEl.classList.remove("on");
+    const now=monsterLastNow||(typeof performance!=="undefined"?performance.now():0);
+    if(monsterState===1){                       /* стоял в конце — сразу бросается вперёд */
+      monsterState=2; monsterStart=now;
+      approachDur = floor>=40 ? 3600 : floor>=20 ? 3000 : floor>=8 ? 2400 : 1900;
+      monsterEta = monsterStart + approachDur;
+      startRev();
+    }else{                                      /* уже шёл — ускоряется от отчаяния */
+      monsterEta = now + (monsterEta-now)*0.72;
+      approachDur = monsterEta - monsterStart;
+    }
+  }
+  /* он врезался в закрывающиеся двери — скримера нет, кабина содрогается */
+  function doorsBlocked(){
+    monsterState=0; cancelAnimationFrame(monsterRaf); stopRev();
+    warnEl.classList.remove("on"); clearMonsterCv();
+    clank(110,0.95); thud();
+    if(gameEl){ gameEl.classList.add("jolt"); setTimeout(function(){ gameEl.classList.remove("jolt"); },650); }
+  }
+  function screamerSound(){
+    if(!actx) return; const t=actx.currentTime;
+    const o=actx.createOscillator(); o.type="sawtooth";
+    o.frequency.setValueAtTime(78,t); o.frequency.linearRampToValueAtTime(148,t+1.5);
+    const lp=actx.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=900; lp.Q.value=10;
+    const g=actx.createGain(); g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(0.9,t+0.12);
+    g.gain.setValueAtTime(0.9,t+2.3);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+3.1);
+    o.connect(lp); lp.connect(g); g.connect(master); o.start(t); o.stop(t+3.2);
+    const n=actx.createBufferSource(); n.buffer=noiseBuf; n.loop=true;
+    const bp=actx.createBiquadFilter(); bp.type="bandpass"; bp.Q.value=1.4;
+    bp.frequency.setValueAtTime(400,t); bp.frequency.exponentialRampToValueAtTime(2800,t+2.0);
+    const ng=actx.createGain(); ng.gain.setValueAtTime(0.0001,t);
+    ng.gain.exponentialRampToValueAtTime(0.55,t+0.1);
+    ng.gain.setValueAtTime(0.55,t+2.2);
+    ng.gain.exponentialRampToValueAtTime(0.0001,t+3.0);
+    n.connect(bp); bp.connect(ng); ng.connect(master); n.start(t); n.stop(t+3.1);
+    const v=actx.createOscillator(); v.type="square";
+    v.frequency.setValueAtTime(310,t); v.frequency.exponentialRampToValueAtTime(88,t+2.1);
+    const vbp=actx.createBiquadFilter(); vbp.type="bandpass"; vbp.frequency.value=700; vbp.Q.value=3;
+    const vg=actx.createGain(); vg.gain.setValueAtTime(0.0001,t);
+    vg.gain.exponentialRampToValueAtTime(0.5,t+0.15);
+    vg.gain.exponentialRampToValueAtTime(0.0001,t+2.4);
+    const vt=actx.createOscillator(); vt.frequency.value=18;
+    const vtg=actx.createGain(); vtg.gain.value=0.28; vt.connect(vtg); vtg.connect(vg.gain);
+    v.connect(vbp); vbp.connect(vg); vg.connect(master); v.start(t); v.stop(t+2.5); vt.start(t); vt.stop(t+2.5);
+    clank(120,0.9); thud();
+  }
+  function doScreamer(){
+    monsterState=0; denied=false; cancelAnimationFrame(monsterRaf); stopRev();
+    warnEl.classList.remove("on"); clearMonsterCv();
+    screamerEl.classList.add("on");
+    screamerSound();
+    setTimeout(function(){ screamerEl.classList.remove("on"); }, 3300);
+    setTimeout(function(){ floor=50; setDisplay(floor); exitGame(); }, 3350);
+  }
+
   /* надпись печатается буква за буквой */
   function typeText(text, token, done){
     twText.textContent="";
@@ -666,10 +1133,17 @@
   /* возврат в меню по Esc */
   function exitGame(){
     const token=++seqToken;
-    busy=false; gameOn=false;
+    busy=false; gameOn=false; traveling=false;
+    monsterState=0; denied=false; monsterEta=0; cancelAnimationFrame(monsterRaf); stopRev();
+    warnEl.classList.remove("on"); screamerEl.classList.remove("on");
+    clearMonsterCv();
     stopTypeHum();
     twEl.classList.remove("on");
     escHint.classList.remove("on");
+    cabDisplay.classList.remove("on","blink");
+    if(litTimer){ clearTimeout(litTimer); litTimer=null; }
+    cabBtnUp.classList.remove("lit","pressed");
+    cabBtnDown.classList.remove("lit","pressed");
     blackoutText.textContent="";
     blackout.classList.add("show");
     thud();
@@ -684,6 +1158,66 @@
       blackout.classList.remove("show");
     }, 950);
   }
+
+  /* ===== кнопки панели: поездка на этаж ровно на 1, независимо от спама ===== */
+  let litTimer=null;
+  function setDisplay(n, blink){
+    cabDisplay.textContent=n;
+    if(blink){
+      cabDisplay.classList.remove("blink");
+      void cabDisplay.offsetWidth;
+      cabDisplay.classList.add("blink");
+    }
+  }
+  function cabClearLit(){
+    cabBtnUp.classList.remove("lit");
+    cabBtnDown.classList.remove("lit");
+  }
+  /* поездка: закрыть двери -> ехать -> по прибытии сменить этаж ровно на 1 -> открыть */
+  function travel(dir, token){
+    traveling=true;
+    gameEl.classList.remove("open");                     /* створки закрываются */
+    doorsCloseSound(token);
+    setTimeout(function(){                               /* лифт тронулся */
+      if(token!==seqToken) return;
+      descend(); clank(320,0.4);
+      setTimeout(function(){ if(token===seqToken) clank(520,0.18); }, 2100);
+    }, 1500);
+    setTimeout(function(){                               /* кабина доехала */
+      if(token!==seqToken) return;
+      floor=Math.min(99, Math.max(0, floor+dir));
+      setDisplay(floor, true);
+    }, 5200);
+    setTimeout(function(){                               /* створки открываются: тот же коридор */
+      if(token!==seqToken) return;
+      doorsSound(token);
+      gameEl.classList.add("open");
+      traveling=false;
+      maybeSpawnMonster();
+    }, 5900);
+  }
+  function cabPress(btn, dir){
+    if(!gameEl.classList.contains("on")) return;         /* только внутри игры */
+    btn.classList.add("pressed");
+    setTimeout(function(){ btn.classList.remove("pressed"); }, 170);
+    relay(); clank(520, 0.12);                           /* щелчок реле + металлический стук */
+    btn.classList.add("lit");                            /* короткое вспыхивание */
+    if(litTimer) clearTimeout(litTimer);
+    litTimer=setTimeout(cabClearLit, 250);
+    if(traveling) return;                                /* СПАМ НЕ СЧИТАЕТСЯ */
+    if(monsterState===1 || monsterState===2){            /* маньяк в коридоре: ТАП = не пускаем */
+      denyMonster();                                      /* он продолжает идти — но за дверями */
+      travel(dir, seqToken);
+      return;
+    }
+    if((dir>0 && floor>=99) || (dir<0 && floor<=0)){     /* выше/ниже нельзя */
+      setDisplay(floor, true);
+      return;
+    }
+    travel(dir, seqToken);
+  }
+  cabBtnUp.addEventListener("click", function(){ cabPress(cabBtnUp, +1); });
+  cabBtnDown.addEventListener("click", function(){ cabPress(cabBtnDown, -1); });
 
   document.getElementById("btnPlay").addEventListener("click", function(){
     if(busy || gameOn) return;
@@ -706,9 +1240,16 @@
           gameEl.classList.add("on");                    /* та же кабина, двери закрыты */
           setTimeout(function(){
             if(token!==seqToken) return;
+            floor=Math.max(0, floor-1);                  /* «Лифт едет вниз...» — этаж по arrival */
+            setDisplay(floor);
+            cabDisplay.classList.add("on");
+          }, 750);
+          setTimeout(function(){
+            if(token!==seqToken) return;
             doorsSound(token);                           /* тяжёлый металл */
             gameEl.classList.add("open");                /* створки разъезжаются */
             gameOn=true; busy=false;
+            maybeSpawnMonster();
             setTimeout(function(){ if(token===seqToken) escHint.classList.add("on"); }, 3200);
           }, 1000);
         }, 1000);
